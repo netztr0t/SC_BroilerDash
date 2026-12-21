@@ -2325,6 +2325,8 @@ $("#c-ores").addEventListener("click", (e) => {
 });
 // ---- tablet access: the bridge serves the dashboard in the home network, only to devices with the key
 const ON_PC = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+// opened from the QR code: the key is kept as a cookie now, so it leaves the address bar (and the history)
+if (new URLSearchParams(location.search).has("k")) window.history.replaceState(null, "", location.pathname); // (a script variable is called "history")
 function tabShow(st) {
   $("#tab-open").classList.toggle("on", !!st?.running);
   if (!st) { $("#tab-msg").textContent = t("Bridge nicht erreichbar.", "Bridge not reachable."); return; }

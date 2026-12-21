@@ -1726,14 +1726,19 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             path = self.path.split("?", 1)[0]
             if self.server.tablet and path in ("/", "/index.html"):
                 key = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("k", [""])[0]
-                if TABLET.key_ok(key):  # first visit from the QR code: keep the key as a cookie, drop it from the address
-                    self.send_response(HTTPStatus.SEE_OTHER)
-                    self.send_header("Set-Cookie", f"sct={TABLET.key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict")
-                    self.send_header("Location", "/")
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
+                if TABLET.key_ok(key):
+                    # first visit from the QR code: serve the page right away and keep the key as a cookie.
+                    # Lax, not Strict: a link opened from the camera app counts as coming from outside, and
+                    # a Strict cookie would not be sent then. The page removes ?k= from the address itself.
+                    self._file(WEB_DIR / "index.html", "text/html; charset=utf-8",
+                               cookie=f"sct={TABLET.key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
                     return
+                if key:
+                    print(f"[bridge] Tablet: falscher Schlüssel von {self.client_address[0]}")
             if not self._tablet_ok():
+                if path in ("/", "/index.html"):
+                    print(f"[bridge] Tablet: Aufruf ohne gültigen Schlüssel von {self.client_address[0]} "
+                          f"({'Cookie veraltet' if 'sct=' in self.headers.get('Cookie', '') else 'kein Cookie'})")
                 self._locked()
                 return
             if path == "/tablet":
@@ -1866,12 +1871,15 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             self.end_headers()
             self.wfile.write(body)
 
-        def _file(self, file: Path, ctype: str) -> None:
+        def _file(self, file: Path, ctype: str, cookie: str | None = None) -> None:
             body = file.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
+                self.send_header("Referrer-Policy", "no-referrer")  # the address still holds the key
             self.end_headers()
             self.wfile.write(body)
 
