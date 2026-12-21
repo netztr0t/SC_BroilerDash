@@ -254,12 +254,19 @@ Windows vom Bildschirm:
 | **Masse** | Feld *SCAN RESULTS / Scan-Ergebnisse* | in kg |
 | **Widerstand** | ebenda | in %. **Rot** heißt: dein Laser erhöht ihn; **grün**: dein Laser senkt ihn (der Laser ist bereits eingerechnet) |
 | **Instabilität** | ebenda | Zahl, wie im Spiel |
-| **Name und Zusammensetzung** | ebenda, wenn lesbar | Gestein und Anteile in % |
+| **Laser-Modifikator** | ebenda, wenn das HUD ihn vor den Wert schreibt (z. B. „+24 % 7 %“ in der Golem) | klein neben Widerstand und Instabilität |
+| **Schwierigkeit** | der Balken darunter (EASY … IMPOSSIBLE) | als Schild „leicht“ … „unmöglich“ am Stein und im Bruch-Rechner zum Vergleich |
+| **Name und Zusammensetzung** | ebenda, wenn lesbar | Gestein und Anteile in %; mit **Qualität** (Q 665) und der Menge des Vorkommens in SCU, wenn das HUD sie zeigt |
+| **Laderaum** | unter dem Scan-Ergebnis, wenn das HUD ihn zeigt (z. B. Golem) | belegt / gesamt in SCU mit Balken, und was drin ist, mit Qualität |
 
 So arbeitet das Auto-Lesen:
 - Ein Wert gilt erst, wenn er **zweimal gleich** gelesen wurde. Eine RS-Zahl muss außerdem zu einer Erz-Signatur passen.
 - Verschwindet das Scan-Ergebnis, bleibt der letzte Stein abgeblendet stehen, mit seinem Alter („vor 31 s“).
 - Englische und deutsche Spieltexte werden erkannt.
+- Steht vor dem Wert der Modifikator des Lasers und dahinter ein Pfeil (Golem-HUD), wird die Zeile in Blöcke
+  zerlegt und jeder Block einzeln gelesen; als Wert gilt die Zahl, die rechtsbündig unter der Masse steht.
+- Zusammensetzung mit Qualität und der Laderaum sind langsamer zu lesen (etwa 1 s) und werden nur bei einem neuen
+  Stein und alle paar Sekunden gelesen. Erznamen werden mit der Liste der bekannten Erze abgeglichen.
 
 Voraussetzungen für das Auto-Lesen:
 - Star Citizen läuft im Modus **Rahmenlos** oder **Fenster**. Bei exklusivem Vollbild sieht Windows nur Schwarz.

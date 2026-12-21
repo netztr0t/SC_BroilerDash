@@ -377,6 +377,23 @@
   .rock-comp .rock-bar { grid-column: 1 / -1; margin-top: 0; height: 2px; }
   .rock-comp span:last-of-type { font-variant-numeric: tabular-nums; color: var(--ink-2); }
   @keyframes sigflash { from { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent-glow); } to { box-shadow: none; } }
+  .rock-mod { font-size: 11px; color: var(--ink-2); margin-left: 4px; font-weight: 400; }
+  .rock-diff { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; }
+  .rock-diff[data-d="0"] { color: var(--good); } .rock-diff[data-d="1"] { color: var(--warning); }
+  .rock-diff[data-d="2"], .rock-diff[data-d="3"] { color: var(--serious, var(--critical)); } .rock-diff[data-d="4"] { color: var(--critical); }
+  .rock-q { font-variant-numeric: tabular-nums; color: var(--ink); margin-left: 8px; }
+  .rock-q.hi { color: var(--good); }
+  .hold { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: rgba(4, 18, 27, .55); }
+  .hold.stale { opacity: .6; }
+  .hold-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .hold-head b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .hold-bar { height: 6px; margin: 6px 0; background: var(--grid); border-radius: 3px; overflow: hidden; }
+  .hold-bar i { display: block; height: 100%; background: var(--accent); }
+  .hold[data-full="1"] .hold-bar i { background: var(--warning); }
+  .hold[data-full="2"] .hold-bar i { background: var(--critical); }
+  .hold ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12px; }
+  .hold li { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 8px; font-variant-numeric: tabular-nums; }
+  .hold li span:first-child { text-align: right; color: var(--ink-2); }
   .brk { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: rgba(4, 18, 27, .55); }
   .brk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
   .brk-src { font-size: 11px; color: var(--ink-2); }
@@ -1282,6 +1299,7 @@
             <p class="mod-note">Das Spiel meldet nicht, was verbaut ist. Vorbelegt mit der Werksausstattung; stell ein, was wirklich steckt – gilt für dieses Schiff. Die Modulnamen erscheinen auch auf den Modul-Tasten.</p>
           </details>
         </div>
+        <div class="hold" id="hold" hidden></div>
         <div class="sig-in">
           <input id="sig-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Signatur vom Radar, z. B. 7770">
           <button type="button" id="sig-clear" title="Leeren">✕</button>
@@ -2824,6 +2842,7 @@ function ocrShow(st) {
   const half = st.why === "liest" && /^Feld gesehen/.test(st.rock_why || "") ? t(" · Scan-Ergebnis halb gelesen", " · scan results half read") : "";
   set("sig-ocr", t("Auto-Lesen: ", "Auto-read: ") + t(...w) + last + half);
   rockShow(st.rock);
+  holdShow(st.hold);
   if (st.last && st.last.at > ocrSeen) {
     const fresh = ocrSeen !== 0 || Date.now() / 1000 - st.last.at < 5;
     // all reads since the last look; one that fits the contract wins over a newer one that does not
@@ -2846,25 +2865,45 @@ const sameOre = (label, name) => { const n = (name || "").toLowerCase().replace(
   return n === label.toLowerCase() || ORE_ALIAS[n] === label; };
 function rockShow(k) {
   const el = $("#rock");
-  if (!k || !$("#sig-auto").checked) { el.hidden = true; return; }
+  if (!k || !$("#sig-auto").checked) { el.hidden = true; if (!k) holdShow(null); return; }
   el.hidden = false;
   const age = Math.max(0, Math.round(Date.now() / 1000 - k.seen));
   el.classList.toggle("stale", !k.live);
   const ageTxt = k.live ? t("● im Scan", "● in scan") : age < 90 ? t(`vor ${age} s`, `${age} s ago`) : t(`vor ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`);
   const side = k.side > 0 ? "up" : k.side < 0 ? "down" : "";
   const sideTxt = k.side > 0 ? t("Laser erhöht ihn", "laser raises it") : k.side < 0 ? t("Laser senkt ihn", "laser lowers it") : "";
-  const comp = (k.comp || []).map((c) => `<li class="${jobOres.some((o) => sameOre(o.label, c.name)) ? "job" : ""}"><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %</span>` +
+  // with quality when the HUD shows it (read from the rows under the panel)
+  const comp = (k.comp_q?.length ? k.comp_q : k.comp || []).map((c) => `<li class="${jobOres.some((o) => sameOre(o.label, c.name)) ? "job" : ""}"><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %${c.q != null ? `<b class="rock-q${c.q >= 700 ? " hi" : ""}" title="${t("Qualität", "Quality")}">Q ${c.q}</b>` : ""}</span>` +
     `<div class="rock-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div></li>`).join("");
-  el.innerHTML = `<div class="rock-head"><b>${esc(k.name || t("Gestein", "Rock"))}</b><span class="rock-age${k.live ? " live" : ""}">${ageTxt}</span></div>
+  const modTxt = (v) => (v == null ? "" : `<span class="rock-mod" title="${t("Modifikator deines Lasers", "your laser's modifier")}">${v > 0 ? "+" : "−"}${de(Math.abs(v), 0)} %</span>`);
+  const DIFF = [t("leicht", "easy"), t("mittel", "medium"), t("schwer", "hard"), t("extrem", "extreme"), t("unmöglich", "impossible")];
+  const diff = k.diff != null ? `<span class="rock-diff" data-d="${k.diff}" title="${t("So schwer ist der Stein laut Spiel", "How hard the game says the rock is")}">${DIFF[k.diff]}</span>` : "";
+  el.innerHTML = `<div class="rock-head"><b>${esc(k.name || t("Gestein", "Rock"))}</b>${diff}<span class="rock-age${k.live ? " live" : ""}">${k.scu != null ? `${de(k.scu, 2)} SCU · ` : ""}${ageTxt}</span></div>
     <div class="stats">
       <div class="stat"><div class="k">${t("Masse", "Mass")}</div><div class="v">${de(k.mass, 0)}<small>kg</small></div></div>
-      <div class="stat rock-res ${side}"><div class="k">${t("Widerstand", "Resistance")}</div><div class="v">${de(k.res, 0)}<small>%</small></div>
+      <div class="stat rock-res ${side}"><div class="k">${t("Widerstand", "Resistance")}</div><div class="v">${de(k.res, 0)}<small>%</small>${modTxt(k.res_mod)}</div>
         <div class="rock-bar"><i style="width:${Math.min(100, k.res)}%"></i></div>${sideTxt ? `<span class="rock-note">${sideTxt}</span>` : ""}</div>
-      <div class="stat"><div class="k">${t("Instabilität", "Instability")}</div><div class="v">${k.inst == null ? "—" : de(k.inst, 2)}</div></div>
+      <div class="stat"><div class="k">${t("Instabilität", "Instability")}</div><div class="v">${k.inst == null ? "—" : de(k.inst, 2)}${modTxt(k.inst_mod)}</div></div>
     </div>${comp ? `<ul class="rock-comp">${comp}</ul>` : ""}`;
   const key = `${k.mass}|${k.res}`;
   if (key !== rockKey) brkRock(k);
   if (key !== rockKey) { if (rockKey) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } rockKey = key; }
+}
+// the cargo hold, as some HUDs show it under the scan panel (Golem): fill level and what is in it, with quality
+function holdShow(h) {
+  const el = $("#hold");
+  if (!h || !h.cap || !$("#sig-auto").checked) { el.hidden = true; return; }
+  const age = Math.max(0, Math.round(Date.now() / 1000 - h.at));
+  if (age > 3600) { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.toggle("stale", age > 30);
+  const share = h.used / h.cap;
+  el.dataset.full = share >= .97 ? "2" : share >= .85 ? "1" : "0";
+  const ageTxt = age < 30 ? t("● eben gelesen", "● just read") : age < 90 ? t(`vor ${age} s`, `${age} s ago`) : t(`vor ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`);
+  el.innerHTML = `<div class="hold-head"><span class="section-k">${t("Laderaum", "Cargo hold")}</span><b>${de(h.used, 2)} / ${de(h.cap, 2)} SCU</b></div>
+    <div class="hold-bar"><i style="width:${Math.min(100, share * 100)}%"></i></div>
+    <div class="hold-head"><span class="rock-age">${t(`frei ${de(Math.max(0, h.cap - h.used), 2)} SCU`, `free ${de(Math.max(0, h.cap - h.used), 2)} SCU`)}</span><span class="rock-age">${ageTxt}</span></div>` +
+    (h.items?.length ? `<ul>${h.items.map((x) => `<li><span>${de(x.scu, 2)}</span><span>${esc(x.name)}</span><span>${x.q != null ? `<b class="rock-q${x.q >= 700 ? " hi" : ""}">Q ${x.q}</b>` : ""}</span></li>`).join("")}</ul>` : "");
 }
 function ocrTick() {
   const on = $("#sig-auto").checked;
@@ -2892,6 +2931,7 @@ $("#c-ores").addEventListener("click", (e) => {
 // Community model (as in mort13's Breakability Chart): power needed = 0.2 × mass / (1 − resistance × resistance factor).
 // Lasers firing together add their power and multiply their resistance factors; module power factors multiply.
 // The game does not report the loadout: the rig starts from the ship's stock heads and the player corrects it.
+let brkDiff = null;
 let mineStock = null, mineGear = null, mineGearAt = 0, brkSrc = "", brkSide = 0, rigFor = null;
 const brkUntil = [0, 0, 0]; // active modules of head 1 fired from the dashboard, running until
 const rigKey = () => `sc-mine-rig:${lastVehicle?.class_name || ""}`;
@@ -3019,6 +3059,10 @@ function brkCalc() {
     if (tries.length) tips.push([tries[0].c.pct <= 1 ? "good" : "", t(`Gadget ${tries[0].g.name} (${de(tries[0].g.mods.resistance, 0)} % Widerstand): ${pctTxt(tries[0].c.pct)}`,
       `Gadget ${tries[0].g.name} (${de(tries[0].g.mods.resistance, 0)} % resistance): ${pctTxt(tries[0].c.pct)}`)]);
   }
+  if (brkSrc === "scan" && brkDiff != null) {
+    const D = [t("leicht", "easy"), t("mittel", "medium"), t("schwer", "hard"), t("extrem", "extreme"), t("unmöglich", "impossible")];
+    tips.push(["", t(`Das Spiel sagt: ${D[brkDiff]}`, `The game says: ${D[brkDiff]}`)]);
+  }
   const instTxt = Math.abs(r.inst - 1) > 0.005 ? ` · ${t("Instabilität", "instability")} ${r.inst > 1 ? "+" : "−"}${de(Math.abs(r.inst - 1) * 100, 0)} %` : "";
   tips.push(["", scanHasLaser
     ? t("Widerstand im Scan ist farbig: der Laser ist schon eingerechnet", "Resistance in the scan is coloured: the laser is already in it") + instTxt
@@ -3070,10 +3114,10 @@ function brkRock(k) {
   if ([$("#brk-mass"), $("#brk-res")].includes(document.activeElement)) return; // typing: don't overwrite
   $("#brk-mass").value = de(k.mass, 0);
   $("#brk-res").value = de(k.res, 0);
-  brkSrc = "scan"; brkSide = k.side || 0;
+  brkSrc = "scan"; brkSide = k.side || (k.res_mod ? Math.sign(k.res_mod) : 0); brkDiff = k.diff ?? null;
   brkCalc();
 }
-for (const id of ["#brk-mass", "#brk-res"]) $(id).addEventListener("input", () => { brkSrc = "hand"; brkSide = 0; brkCalc(); });
+for (const id of ["#brk-mass", "#brk-res"]) $(id).addEventListener("input", () => { brkSrc = "hand"; brkSide = 0; brkDiff = null; brkCalc(); });
 let brkTick = 0;
 function brkShow() {
   const box = $("#brk");

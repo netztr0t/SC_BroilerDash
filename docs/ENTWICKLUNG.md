@@ -142,15 +142,27 @@ Die Klasse `ScanReader` in `bridge.py` liest mit der Windows-Texterkennung (`Win
 
 **Feld SCAN RESULTS:**
 1. Gesucht wird rechts der Mitte, jedes vierte Mal im ganzen Fenster. Danach folgt der Leser der Fundstelle.
-2. Helle Schrift jeder Farbe bleibt erhalten (Maximum aus R, G und B).
+2. Helle Schrift jeder Farbe bleibt erhalten (Maximum aus R, G und B). Findet das die Beschriftungen nicht, folgen
+   Graustufen hart und weich (einfarbige HUDs auf hellem Grund, z. B. das bernsteinfarbene der Drake Golem).
 3. Erkannt wird das Feld an den drei Beschriftungen *MASS / RESISTANCE / INSTABILITY* oder deutsch
    *MASSE / WIDERSTAND / INSTABILITÄT*. Sie müssen untereinander stehen, links bündig und gleichmäßig verteilt sein.
 4. Jeder Wert steht rechts neben seiner Beschriftung. Findet die erste Erkennung ihn nicht, wird die Zeile einzeln,
    vergrößert und auf mehrere Arten nochmal gelesen. Strenge Prüfungen (`_p_mass`, `_p_res`, `_p_inst`) verwerfen
    halbe Treffer.
-5. Die Farbe des Widerstands, Rot gegen Grün im Wert, ergibt `side`: 1 = der Laser erhöht ihn, −1 = der Laser senkt ihn.
-6. Ein Stein gilt, wenn Masse und Widerstand zweimal gleich gelesen wurden. Danach erscheint er in `rock` von `/scan-ocr`.
-7. `rock_why` sagt, woran es zuletzt lag, z. B. „Feld gesehen, Widerstand nicht gelesen“.
+5. Wertespalte: Der Wert muss rechtsbündig unter der Masse stehen. Sonst (oder wenn davor ein Block steht) zerlegt
+   `_column` die Zeile anhand heller Pixelspalten in Blöcke (`_cells`), liest jeden allein (`_cell`: mehrere Arten,
+   bis zwei übereinstimmen) und nimmt den Block in der Wertespalte. Der Block davor ist der Laser-Modifikator
+   (`res_mod`, `inst_mod`, `_p_mod`; ein „+“ kommt oft als 4, 0 oder * heraus). Schmale Blöcke (der Zeiger ◂) fallen weg.
+6. `side`: 1 = der Laser erhöht den Widerstand, −1 = er senkt ihn; aus dem Modifikator, sonst aus der Farbe (Rot gegen Grün).
+   Der Bruch-Rechner rechnet den Laser dann nicht noch einmal ein.
+7. Unter den drei Zeilen (`_below`, langsamer, nur bei neuem Stein und alle 6 s): Zeilen per Helligkeitsprofil
+   (`_bands`), je Zeile Blöcke. Gelesen werden der Schwierigkeitsbalken (`diff` 0 = EASY … 4 = IMPOSSIBLE), *COMPOSITION
+   1.31 SCU* (`scu`), Zeilen „41.58% CORUNDUM (RAW) 665“ (`comp_q` mit Qualität `q`) und *CARGO 23.84 / 32.00 SCU* mit
+   den Zeilen „15.26 SCU CORUNDUM (RAW) 665“ (`hold` im Status: `{used, cap, items:[{scu, name, q}], at}`).
+   `_fix` repariert Ziffern (B→8, S→5, Ø→0, „0/0“→%), `_mineral` gleicht Erznamen mit `MINERALS` ab, `_plausible`
+   verwirft Lesungen, die weder Zahl noch Erz noch Überschrift sind.
+8. Ein Stein gilt, wenn Masse und Widerstand zweimal gleich gelesen wurden. Danach erscheint er in `rock` von `/scan-ocr`.
+9. `rock_why` sagt, woran es zuletzt lag, z. B. „Feld gesehen, Widerstand nicht gelesen“.
 
 Zum Ausprobieren kann `_rock()` direkt mit einem Bild gefüttert werden: `_grab` ersetzen, sodass es einen Ausschnitt
 des Testbilds liefert.

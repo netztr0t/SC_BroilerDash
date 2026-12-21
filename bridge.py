@@ -1465,6 +1465,8 @@ class ScanReader:
         self.recent: list[dict] = []  # the last confirmed reads, newest first (shown in /scan-ocr for diagnosis)
         self.rock: dict | None = None  # the SCAN RESULTS panel, read the same twice running
         self.rock_why = ""             # why the last look at the panel gave nothing
+        self.hold: dict | None = None  # the cargo list under the scan panel (some ships show it), read now and then
+        self._geo: dict | None = None  # where the last panel's rows are, for the slower read of what is under them
         self._engine = None
         self._error = None
         self._thread: threading.Thread | None = None
@@ -1503,7 +1505,8 @@ class ScanReader:
 
     def status(self) -> dict:
         return {"available": self.available(), "error": self._error, "on": time.time() < self.on_until,
-                "why": self.why, "last": self.last, "recent": self.recent, "rock": self.rock, "rock_why": self.rock_why}
+                "why": self.why, "last": self.last, "recent": self.recent, "rock": self.rock, "rock_why": self.rock_why,
+                "hold": self.hold}
 
     # ------------------------------------------------------------ reading
     @staticmethod
@@ -1694,35 +1697,257 @@ class ScanReader:
                 return True
         return False
 
+    def _labels(self, words: list[dict]) -> tuple | None:
+        """MASS, RESISTANCE, INSTABILITY: one under the other, lined up on the left, evenly spaced."""
+        for w in words:
+            w["cy"] = w["y"] + w["h"] / 2
+        labels = {}
+        for key, wanted in self.LABELS.items():
+            found = [w for w in words if self._like(re.sub(r"[\d.,:%]+$", "", w["t"]), wanted)]
+            if found:
+                labels[key] = found
+        if len(labels) < 3:
+            return None
+        best = None
+        for m in labels["mass"]:
+            for r in labels["res"]:
+                for i in labels["inst"]:
+                    lh = max(m["h"], r["h"], i["h"])
+                    d1, d2 = r["cy"] - m["cy"], i["cy"] - r["cy"]
+                    if not (lh * .8 < d1 < lh * 6 and lh * .8 < d2 < lh * 6 and abs(d1 - d2) < max(d1, d2) * .5):
+                        continue
+                    if max(m["x"], r["x"], i["x"]) - min(m["x"], r["x"], i["x"]) > lh * 3:
+                        continue
+                    if best is None or d1 + d2 < best[3]:
+                        best = (m, r, i, d1 + d2)
+        return best
+
+    @staticmethod
+    def _lum(img, box):
+        """The brightest channel of a part of the picture (text of any colour is bright)."""
+        from PIL import ImageChops
+        r, g, b = img.crop(tuple(int(v) for v in box)).convert("RGB").split()
+        return ImageChops.lighter(ImageChops.lighter(r, g), b)
+
+    def _cells(self, img, y0: float, y1: float, x0: float, x1: float, gap: float) -> list[tuple[int, int]]:
+        """Blocks of text on one row, split where there is a wide gap: (left, right) in the picture."""
+        x0, x1 = max(0, int(x0)), min(img.width, int(x1))
+        y0, y1 = max(0, int(y0)), min(img.height, int(y1))
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            return []
+        lum = self._lum(img, (x0, y0, x1, y1))
+        w, h = lum.size
+        px = lum.tobytes()
+        out, start, last = [], None, None
+        for x in range(w):
+            if any(px[y * w + x] > 150 for y in range(h)):
+                if start is None:
+                    start = x
+                elif x - last > gap:
+                    out.append((x0 + start, x0 + last + 1))
+                    start = x
+                last = x
+        if start is not None:
+            out.append((x0 + start, x0 + last + 1))
+        return out
+
+    def _bands(self, img, x0: float, x1: float, y0: float, y1: float, lh: float) -> list[tuple[int, int]]:
+        """Lines of text in a part of the picture: (top, bottom)."""
+        x0, x1 = max(0, int(x0)), min(img.width, int(x1))
+        y0, y1 = max(0, int(y0)), min(img.height, int(y1))
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            return []
+        lum = self._lum(img, (x0, y0, x1, y1))
+        w, h = lum.size
+        px = lum.tobytes()
+        out, start = [], None
+        for y in range(h + 1):
+            n = sum(1 for v in px[y * w:(y + 1) * w] if v > 150) if y < h else 0
+            if n >= 2 and start is None:
+                start = y
+            elif n < 2 and start is not None:
+                if lh * .45 <= y - start <= lh * 2.2:
+                    out.append((y0 + start, y0 + y))
+                start = None
+        return out
+
+    @staticmethod
+    def _fix(text: str) -> str:
+        """Usual slips in numbers: 41.5B% -> 41.58%, 1 s.2S -> 15.25, 58.410/0 -> 58.41%, BB6 -> 886."""
+        text = ScanReader._tidy(text.replace("\ufffd", ""))
+        def num(m):
+            t = m.group(0)
+            if sum(c.isdigit() for c in t) * 2 < len(t.replace(".", "").replace(",", "")):
+                return t  # a word, not a number
+            return t.translate(str.maketrans("BSsOoIl|\u00d8\u00f8", "8550011100"))
+        text = re.sub(r"(?<![A-Za-z])[\dBSsOoIl|\u00d8\u00f8][\dBSsOoIl|\u00d8\u00f8.,]*(?![A-Za-z])", num, text)
+        return re.sub(r"(\d)\s+(?=[.,]\d)|(?<=\d[.,])\s+(?=\d)", r"\1", text).strip()
+
+    def _cell(self, img, win_h: int, box: tuple, lh: float, parse=None):
+        """Read one block of text alone, a few ways, until two readings agree; (value, text) or (None, "")."""
+        from collections import Counter
+        from PIL import Image
+        x0, y0, x1, y1 = box
+        crop = img.crop((max(0, int(x0) - 2), max(0, int(y0) - 3), min(img.width, int(x1) + 2), min(img.height, int(y1) + 3)))
+        pad = max(4, int(lh))
+        bg = Image.new("RGB", (crop.width + 2 * pad, crop.height + 2 * pad), (16, 22, 18))
+        bg.paste(crop, (pad, pad))
+        k = 14 / max(1.0, lh)
+        votes: Counter = Counter()
+        seen: dict = {}
+        for keep, scale, soft in (("gray", 4 * k, True), ("gray", 6 * k, True), ("white", 3 * k, True),
+                                  ("gray", 3 * k, False), ("bright", 4 * k, True), ("gray", 2 * k, True),
+                                  ("white", 4 * k, True), ("gray", 8 * k, True), ("bright", 6 * k, True), ("gray", 5 * k, False)):
+            text = self._fix(" ".join(w["t"] for line in self._words(bg, win_h, keep, max(1.0, scale), soft) for w in line))
+            if not text:
+                continue
+            value = parse(text) if parse else text
+            if value is None:
+                continue
+            votes[value] += 1
+            seen.setdefault(value, text)
+            if votes[value] >= 2:
+                break
+        if not votes:
+            return None, ""
+        value = votes.most_common(1)[0][0]
+        return value, seen[value]
+
+    @staticmethod
+    def _p_mod(text: str) -> float | None:
+        """A laser modifier like +24% (the plus sign often comes out as 4, 0 or *)."""
+        m = re.fullmatch(r"\s*([+\-\u2212\u2013*'\"]|[40](?=\d{2}\s*%))?\s*(\d{1,3}(?:[.,]\d)?)\s*%\s*", text)
+        if not m:
+            return None
+        v = float(m.group(2).replace(",", "."))
+        return -v if m.group(1) in ("-", "\u2212", "\u2013") else v if v <= 300 else None
+
+    def _column(self, img, win_h: int, label: dict, col: float, lh: float, parse, have: bool = False):
+        """The row right of a label, block by block: (value in the value column, modifier before it, its words),
+        or None when the row has no block in the value column. have: the value is read already (value None then)."""
+        y0, y1 = label["cy"] - lh * .75, label["cy"] + lh * .75
+        cells = [c for c in self._cells(img, y0, y1, label["x"] + label["w"] + lh * .3, col + lh * 2.5, lh * .7)
+                 if c[1] - c[0] >= lh * .6]  # the pointer beside the value is narrow
+        if not cells:
+            return None
+        near = min(cells, key=lambda c: abs(c[1] - col))
+        if abs(near[1] - col) > lh * 1.5:
+            return None
+        value = None if have else self._cell(img, win_h, (near[0], y0, near[1], y1), lh, parse)[0]
+        mod = None
+        before = [c for c in cells if c[1] <= near[0]]
+        if before:
+            mod, _ = self._cell(img, win_h, (before[-1][0], y0, before[-1][1], y1), lh, self._p_mod)
+        words = [{"t": "", "x": near[0], "y": y0, "w": near[1] - near[0], "h": y1 - y0}]
+        return value, mod, words
+
+    # the bar under the three rows: how hard the rock is to break with the laser in use (0 easy .. 4 impossible)
+    LEVELS = {"EASY": 0, "EINFACH": 0, "LEICHT": 0, "MEDIUM": 1, "MITTEL": 1, "HARD": 2, "SCHWER": 2,
+              "EXTREME": 3, "EXTREM": 3, "IMPOSSIBLE": 4, "UNMOGLICH": 4}
+
+    # ore names as the scan panel writes them, to straighten out what the OCR makes of them
+    MINERALS = ("AGRICIUM", "ALUMINUM", "ALUMINIUM", "APHORITE", "ASLARITE", "BERYL", "BEXALITE", "BORASE", "CARINITE",
+                "COPPER", "CORUNDUM", "DIAMOND", "DOLIVINE", "FEYNMALINE", "GOLD", "HADANITE", "HEPHAESTANITE", "ICE",
+                "INERT MATERIALS", "IRON", "JACLIUM", "JANALITE", "LARANITE", "LINDINIUM", "OURATITE", "QUANTAINIUM",
+                "QUARTZ", "RICCITE", "SADARYX", "SALDYNIUM", "SAVRILIUM", "SILICON", "STILERON", "TARANITE", "TIN",
+                "TITANIUM", "TORITE", "TUNGSTEN")
+
+    @classmethod
+    def _mineral(cls, text: str) -> str | None:
+        import difflib
+        m = re.match(r"\s*([A-Za-z][A-Za-z .'\-]*?)\s*(?:[(\[{]\s*([A-Za-z!|]{2,5})\W*)?$", text or "")
+        if not m:
+            return None
+        base = re.sub(r"[^A-Z ]", "", m.group(1).upper()).strip()
+        hit = difflib.get_close_matches(base, cls.MINERALS, 1, .7) or \
+            difflib.get_close_matches(base.replace(" ", ""), [x.replace(" ", "") for x in cls.MINERALS], 1, .7)
+        if not hit:
+            return None
+        name = next(x for x in cls.MINERALS if x.replace(" ", "") == hit[0].replace(" ", "")).title()
+        if m.group(2):
+            tag = difflib.get_close_matches(m.group(2).upper(), ("RAW", "ORE", "GEM"), 1, .3)
+            if tag:
+                name += f" ({tag[0]})"
+        return name
+
+    def _plausible(self, text: str) -> str | None:
+        """Text worth keeping under the panel: numbers, an ore's name, or one of the headings."""
+        import difflib
+        if re.search(r"\d", text) or self._mineral(text):
+            return text
+        word = self._letters(text)
+        if self._like(word, self.COMPS) or difflib.get_close_matches(word, list(self.LEVELS) + ["CARGO", "FRACHT", "LADUNG"], 1, .75) \
+                or re.fullmatch(r"\s*S\s*[CG]\s*U\s*", text, re.I):
+            return text
+        return None
+
+    def _below(self, win: tuple[int, int, int, int]) -> dict | None:
+        """What some HUDs show under the three rows: the composition with each part's quality and the deposit's
+        SCU, and the cargo hold (used / capacity, and its contents with quality). Slow: read now and then."""
+        g = self._geo
+        if not g:
+            return None
+        img, _, _ = self._grab(win, (max(0, g["x0"]), max(0, g["y0"]), min(1, g["x1"]), min(1, g["y1"])))
+        try:
+            lh, H = g["lh"], g["H"]
+            import difflib
+            comp, items, scu, hold, diff = [], [], None, None, None
+            part = None
+            for y0, y1 in self._bands(img, 0, img.width, 0, img.height, lh):
+                cells = self._cells(img, y0, y1, 0, img.width, lh * .7)
+                texts = [self._cell(img, H, (a, y0, b, y1), lh, self._plausible)[1] for a, b in cells if b - a >= lh * .6]
+                line = " ".join(t for t in texts if t).strip()
+                if not line:
+                    continue
+                head = self._letters(line.split(" ")[0])
+                if self._like(head, self.COMPS) or self._like(line[:16], self.COMPS):
+                    part = "comp"
+                    m = re.search(r"(\d+[.,]\d+)\s*S\s*[CG]\s*U", line, re.I)
+                    scu = float(m.group(1).replace(",", ".")) if m else scu
+                    continue
+                if part is None and diff is None:
+                    hit = difflib.get_close_matches(self._letters(line), self.LEVELS, 1, .75)
+                    if hit:
+                        diff = self.LEVELS[hit[0]]
+                        continue
+                m = re.match(r"\s*(?:CARGO|CARSO|FRACHT|LADUNG|C\w{2}GO)\b\W*(\d+[.,]\d+)\s*/?\s*(\d+[.,]\d+)", line, re.I)
+                if m:
+                    part = "hold"
+                    hold = {"used": float(m.group(1).replace(",", ".")), "cap": float(m.group(2).replace(",", "."))}
+                    continue
+                if part == "comp":
+                    m = re.match(r"\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(.+?)\s*(\d{1,4})?\s*$", line) or None
+                    if m:
+                        name = self._mineral(m.group(2))
+                        if name:
+                            q = int(m.group(3)) if m.group(3) and int(m.group(3)) <= 1000 else None
+                            comp.append({"name": name, "pct": float(m.group(1).replace(",", ".")), "q": q})
+                elif part == "hold":
+                    m = re.match(r"\s*(\d{1,4}[.,]\d{1,2})\s*(?:S\s*[CG]\s*U)?\s*(.+?)\s*(\d{1,4})?\s*$", line, re.I)
+                    if m:
+                        name = self._mineral(m.group(2))
+                        if name:
+                            q = int(m.group(3)) if m.group(3) and int(m.group(3)) <= 1000 else None
+                            items.append({"scu": float(m.group(1).replace(",", ".")), "name": name, "q": q})
+            if not comp and not hold and not diff:
+                return None
+            if hold:
+                hold["items"] = items[:12]
+            return {"comp": comp[:8], "scu": scu, "hold": hold, "diff": diff}
+        finally:
+            del img
+
     def _rock(self, win: tuple[int, int, int, int], box: tuple[float, float, float, float]) -> tuple[dict, tuple] | None:
         """Read the SCAN RESULTS panel in one part of the window: the rock, and where the panel is (fractions)."""
         img, (ox, oy), (W, H) = self._grab(win, box)
         try:
-            lines = self._words(img, H, "bright")
-            words = [w for line in lines for w in line]
-            for w in words:
-                w["cy"] = w["y"] + w["h"] / 2
-            labels = {}
-            for key, wanted in self.LABELS.items():
-                found = [w for w in words if self._like(re.sub(r"[\d.,:%]+$", "", w["t"]), wanted)]
-                if found:
-                    labels[key] = found
-            if len(labels) < 3:
-                self.rock_why = "kein Scan-Ergebnis-Feld"
-                return None
-            # the three labels: one under the other, lined up on the left, evenly spaced
+            # bright text first; HUDs drawn in one colour on a lit background (Drake amber) read better in grey
             best = None
-            for m in labels["mass"]:
-                for r in labels["res"]:
-                    for i in labels["inst"]:
-                        lh = max(m["h"], r["h"], i["h"])
-                        d1, d2 = r["cy"] - m["cy"], i["cy"] - r["cy"]
-                        if not (lh * .8 < d1 < lh * 6 and lh * .8 < d2 < lh * 6 and abs(d1 - d2) < max(d1, d2) * .5):
-                            continue
-                        if max(m["x"], r["x"], i["x"]) - min(m["x"], r["x"], i["x"]) > lh * 3:
-                            continue
-                        if best is None or d1 + d2 < best[3]:
-                            best = (m, r, i, d1 + d2)
+            for keep, soft in (("bright", False), ("gray", False), ("gray", True)):
+                words = [w for line in self._words(img, H, keep, None, soft) for w in line]
+                best = self._labels(words)
+                if best:
+                    break
             if best is None:
                 self.rock_why = "kein Scan-Ergebnis-Feld"
                 return None
@@ -1746,9 +1971,11 @@ class ScanReader:
                 y1 = min(img.height, label["cy"] + lh * 1.6)
                 strip = img.crop((int(x0), int(y0), int(min(img.width, x0 + lh * 25)), int(y1)))
                 k = 14 / max(1, lh)  # the letters' height sets the scale
-                for scale, soft in ((2 * k, True), (2 * k, False), (3 * k, True), (4 * k, False), (6 * k, False), (4 * k, True), (1.5 * k, True)):
+                for keep, scale, soft in (("bright", 2 * k, True), ("bright", 2 * k, False), ("bright", 3 * k, True), ("bright", 4 * k, False),
+                                          ("bright", 6 * k, False), ("bright", 4 * k, True), ("bright", 1.5 * k, True),
+                                          ("gray", 4 * k, True), ("gray", 2 * k, False)):
                     got = [{**w, "x": w["x"] + x0, "y": w["y"] + y0}
-                           for line in self._words(strip, H, "bright", max(1.0, scale), soft) for w in line]
+                           for line in self._words(strip, H, keep, max(1.0, scale), soft) for w in line]
                     t2 = self._tidy(" ".join(w["t"] for w in got))
                     value = parse(t2)
                     if value is not None:
@@ -1761,10 +1988,32 @@ class ScanReader:
                 self.rock_why = f"Feld gesehen, Masse nicht gelesen ({mass_t[:20]!r})"
                 return None
             res, res_t, res_w = row(r, self._p_res)
+            inst, _, inst_w = row(i, self._p_inst)
+            # the value column: the mass's right edge. Some HUDs put the laser's modifier ("+24%") in front of
+            # the value and a pointer behind it; the OCR then often misses the short value itself.
+            digits = [w for w in mass_w if re.search(r"\d", w["t"])]
+            col = max(w["x"] + w["w"] for w in digits) if digits else None
+            res_mod = inst_mod = None
+            if col is not None:
+                def aligned(value, ws) -> bool:
+                    """Read at once, and its last block ends in the value column (not just a modifier read)."""
+                    nums = [w for w in ws if re.search(r"\d", w["t"])]
+                    return value is not None and bool(nums) and abs(max(w["x"] + w["w"] for w in nums) - col) <= lh * 1.5
+                got_r = self._column(img, H, r, col, lh, self._p_res, aligned(res, res_w))
+                if got_r:
+                    if got_r[0] is not None:
+                        res, res_w = got_r[0], got_r[2]
+                    res_mod = got_r[1]
+                elif res is not None and not aligned(res, res_w):
+                    res = None  # a number, but not in the value column
+                got_i = self._column(img, H, i, col, lh, self._p_inst, aligned(inst, inst_w))
+                if got_i:
+                    if got_i[0] is not None:
+                        inst = got_i[0]
+                    inst_mod = got_i[1]
             if res is None:
                 self.rock_why = f"Feld gesehen, Widerstand nicht gelesen ({res_t[:20]!r})"
                 return None
-            inst, _, _ = row(i, self._p_inst)
 
             # the resistance's colour: red = the laser makes it worse, green = better, white = the rock's own
             side = 0
@@ -1776,6 +2025,8 @@ class ScanReader:
                 if len(lit) >= 8:
                     tint = sum(p[0] - p[1] for p in lit) / len(lit)
                     side = 1 if tint > 45 else -1 if tint < -45 else 0
+            if res_mod:  # the modifier says it outright
+                side = 1 if res_mod > 0 else -1
 
             # rows of text, to find the rock's name (above MASS) and what it is made of (under INSTABILITY)
             rows: list[list[dict]] = []
@@ -1813,7 +2064,11 @@ class ScanReader:
             px1 = max([w["x"] + w["w"] for w in mass_w + res_w] + [m["x"] + m["w"] * 3]) + lh * 2
             py1 = i["y"] + lh * 14
             panel = (max(0, (ox + px0) / W), max(0, (oy + py0) / H), min(1, (ox + px1) / W), min(1, (oy + py1) / H))
-            rock = {"mass": mass, "res": res, "inst": inst, "side": side, "name": name, "comp": comp}
+            rock = {"mass": mass, "res": res, "inst": inst, "side": side, "name": name, "comp": comp,
+                    "res_mod": res_mod, "inst_mod": inst_mod}
+            # for the slower read of what is under the three rows (composition, cargo)
+            self._geo = {"x0": (ox + left - lh * 1.5) / W, "x1": (ox + (col or left + lh * 18) + lh * 2) / W,
+                         "y0": (oy + i["y"] + i["h"] + lh * .3) / H, "y1": (oy + i["cy"] + lh * 40) / H, "lh": lh, "H": H}
             self.rock_why = ""
             return rock, panel
         finally:
@@ -1925,6 +2180,25 @@ class ScanReader:
                 rock["inst"] = rock["inst"] if rock["inst"] is not None else old.get("inst")
                 rock["name"] = rock["name"] or old.get("name", "")
                 rock["comp"] = rock["comp"] or old.get("comp", [])
+            if old:
+                for k in ("res_mod", "inst_mod"):
+                    rock[k] = rock[k] if rock[k] is not None else old.get(k)
+                for k in ("comp_q", "scu", "diff"):
+                    if k in old:
+                        rock[k] = old[k]
+            # composition with quality, the cargo hold: slower, so for a new rock and every few seconds
+            if rk.get("xkey") != key or now - rk.get("xat", 0) > 6:
+                rk["xkey"], rk["xat"] = key, now
+                below = self._below(win)
+                if below:
+                    if below["comp"]:
+                        rock["comp_q"] = below["comp"]
+                    if below["scu"] is not None:
+                        rock["scu"] = below["scu"]
+                    if below["diff"] is not None:
+                        rock["diff"] = below["diff"]
+                    if below["hold"]:
+                        self.hold = {**below["hold"], "at": now}
             self.rock = {**rock, "at": old["at"] if old else now, "seen": now, "live": True}
 
 
