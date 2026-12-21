@@ -38,7 +38,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 |---|---|
 | **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
 | **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Quantum-Treibstoff, Boost |
-| **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls, Zustand, Rolle – immer sichtbar |
+| **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki; alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
 | **Quantum-Antrieb** | Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
@@ -104,8 +104,8 @@ Scannen, Abbau, zu Fuß, Bodenfahrzeug).
 
 ### Aufbau und Ansichten
 
-Was immer gleich ist, steht oben: die **Kopfzeile** mit Pilot, Ort, Zone, aUEC, CrimeStat und darunter die
-**Vitalwerte**. Darunter folgen drei Spalten:
+Was immer gleich ist, steht oben in der **Kopfzeile**: Pilot mit den Vitalwerten, Ort, Zone, aUEC, CrimeStat.
+Darunter folgen drei Spalten:
 
 | Spalte | Inhalt |
 |---|---|
@@ -117,6 +117,10 @@ Die Kacheln in **Situation** erscheinen für Schiffe, die dafür gebaut sind (la
 Frachtschiffe, bewaffnete Schiffe). Wechselt dein Sitz in den Scan-/Mining-, Bergungs- oder Waffenmodus, rückt die passende
 Kachel nach oben und leuchtet, und oben steht z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen
 werden breiter. In schmalen Fenstern rutscht *Situation* unter die anderen Spalten.
+
+**Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
+bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten
+Herstellern bleibt es cyan. Warn- und Alarmfarben bleiben überall gleich.
 
 Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen nicht flackert, wartet es dafür
 0,8 s auf stabile Daten.
@@ -176,6 +180,9 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
 - Passt die gerade eingegebene oder gelesene RS-Zahl, ist der Wert markiert, und im Signatur-Rechner steht das Erz
   mit dem Zeichen **Auftrag** ganz oben.
 - Im Scan-Ergebnis ist das gesuchte Erz in der Zusammensetzung hervorgehoben.
+- Nennt der Auftrag den Wert selbst, z. B. „Mine Iron (RS 4270)“, gilt genau dieser.
+- Passt ein gelesener oder eingegebener Wert zum Auftrag, **blinkt es grün**: Abbau-Kachel, Trefferzeile und Scanwerte im
+  Auftrag, dazu „✓ Passt zum Auftrag: 2× Iron“.
 - Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
 
 **Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von
@@ -183,7 +190,7 @@ Windows vom Bildschirm:
 
 | Was | Woher | Ergebnis |
 |---|---|---|
-| **RS-Zahl** | weiße Zahl am gescannten Objekt, nahe dem Fadenkreuz | wird in den Signatur-Rechner eingetragen |
+| **RS-Zahl** | weiße Zahl am gescannten Objekt nahe dem Fadenkreuz, oder die Zahl unter dem Radar-Bildschirm im Cockpit (z. B. Drake Golem) | wird in den Signatur-Rechner eingetragen |
 | **Masse** | Feld *SCAN RESULTS / Scan-Ergebnisse* | in kg |
 | **Widerstand** | ebenda | in %. **Rot** heißt: dein Laser erhöht ihn; **grün**: dein Laser senkt ihn (der Laser ist bereits eingerechnet) |
 | **Instabilität** | ebenda | Zahl, wie im Spiel |

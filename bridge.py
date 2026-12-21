@@ -1142,6 +1142,8 @@ class ScanReader:
         r, g, b = img.convert("RGB").split()
         if keep == "white":
             lo, cut = ImageChops.darker(ImageChops.darker(r, g), b), 125  # white stays bright, orange/blue get dark
+        elif keep == "gray":  # plain brightness: tiny digits with coloured fringes keep their strokes
+            lo, cut = img.convert("L"), 150
         else:
             lo, cut = ImageChops.lighter(ImageChops.lighter(r, g), b), 140
         scale = scale or max(1.0, min(2.5, 2880 / max(1, win_h)))
@@ -1164,10 +1166,11 @@ class ScanReader:
                          "w": wd.bounding_rect.width / scale, "h": wd.bounding_rect.height / scale} for wd in line.words])
         return out
 
-    def _ocr(self, img, win_h: int) -> list[tuple[int, tuple[float, float, float, float]]]:
+    def _ocr(self, img, win_h: int, scale: float | None = None, soft: bool = False,
+             keep: str = "white") -> list[tuple[int, tuple[float, float, float, float]]]:
         """Numbers like 7,770 in the picture, with their box (in the picture's pixels)."""
         hits = []
-        for words in self._words(img, win_h, "white"):
+        for words in self._words(img, win_h, keep, scale, soft):
             # the OCR sometimes splits "7,770" into "7 ,770": glue the separator back on
             text = re.sub(r"(\d)\s*([.,])\s*(?=\d{3})", r"\1\2", " ".join(w["t"] for w in words))
             digits = [w for w in words if any(ch.isdigit() for ch in w["t"])]
@@ -1187,23 +1190,65 @@ class ScanReader:
         bx = (int(x0 + W * box[0]), int(y0 + H * box[1]), int(x0 + W * box[2]), int(y0 + H * box[3]))
         return ImageGrab.grab(bbox=bx, all_screens=True), (bx[0] - x0, bx[1] - y0), (W, H)
 
+    def _vote(self, img, win_h: int, box: tuple[float, float, float, float]) -> int | None:
+        """Read one number again, alone and larger, eight ways; the value most of them agree on.
+
+        Small HUD digits get mixed up (the 8 of "8,600" read as a 3), and both values can fit the
+        signature table. A clear majority of the readings decides; a tie gives nothing."""
+        from collections import Counter
+        x, y, w, h = box
+        lh = max(6.0, h)
+        cx, cy = x + w / 2, y + h / 2
+        half = max(w * .8, lh * 4)
+        crop = img.crop((int(max(0, cx - half)), int(max(0, cy - lh * 1.6)),
+                         int(min(img.width, cx + half)), int(min(img.height, cy + lh * 1.6))))
+        k = 14 / lh  # the digits' height sets the scale
+        votes = Counter()
+        for keep, scale, soft in (("white", 2 * k, True), ("white", 2 * k, False), ("white", 3 * k, True),
+                                  ("white", 3 * k, False), ("white", 4 * k, True), ("white", 4 * k, False),
+                                  ("white", 6 * k, False), ("white", 1.5 * k, True),
+                                  ("gray", 2 * k, False), ("gray", 3 * k, False), ("gray", 3 * k, True), ("gray", 4 * k, True)):
+            for value, _ in self._ocr(crop, win_h, max(1.0, scale), soft, keep):
+                if value >= 1000 and self._fits(value):
+                    votes[value] += 1
+        top = votes.most_common(2)
+        if not top or top[0][1] < 2 or (len(top) > 1 and top[1][1] >= top[0][1]):
+            return None
+        return top[0][0]
+
     def _look(self, win: tuple[int, int, int, int], box: tuple[float, float, float, float],
-              skip: tuple[float, float, float, float] | None = None) -> tuple[int, tuple] | None:
+              skip: tuple[float, float, float, float] | None = None, deep: bool = False) -> tuple[int, tuple] | None:
         """Read one part of the window (box in fractions of the window). Returns value and its spot.
-        skip: a part of the window (fractions) whose numbers don't count - the SCAN RESULTS panel."""
+        skip: a part of the window (fractions) whose numbers don't count - the SCAN RESULTS panel.
+        deep: when the normal reading finds nothing, read again larger (small numbers on a cockpit
+        screen, like the Golem's scan value under its radar, only show up so)."""
         img, (ox, oy), (W, H) = self._grab(win, box)
-        best = None
-        for value, (x, y, w, h) in self._ocr(img, H):
+        try:
+            return self._find(img, ox, oy, W, H, skip, deep)
+        finally:
+            del img
+
+    def _find(self, img, ox: int, oy: int, W: int, H: int, skip=None, deep: bool = False) -> tuple[int, tuple] | None:
+        """The scan value in a picture taken at (ox, oy) of a W x H window; see _look."""
+        found = self._ocr(img, H)
+        big = max(1.0, min(4.0, 4320 / max(1, H)))  # about 3x on a 1440 px high window
+        for keep, soft in (("gray", False), ("white", True)) if deep else ():
+            if any(v >= 1000 and self._fits(v) for v, _ in found):
+                break
+            found = self._ocr(img, H, big, soft, keep)
+        cands = []
+        for value, (x, y, w, h) in found:
             if value < 1000 or not self._fits(value):
                 continue
             cx, cy = (ox + x + w / 2) / W, (oy + y + h / 2) / H  # middle of the number, in the window
             if skip and skip[0] <= cx <= skip[2] and skip[1] <= cy <= skip[3]:
                 continue
-            dist = (cx - .5) ** 2 + (cy - .4) ** 2  # the one nearest the crosshair
-            if best is None or dist < best[2]:
-                best = (value, (cx, cy), dist)
-        del img
-        return (best[0], best[1]) if best else None
+            cands.append(((cx - .5) ** 2 + (cy - .4) ** 2, (cx, cy), (x, y, w, h)))  # nearest the crosshair first
+        for _, spot, wbox in sorted(cands)[:3]:
+            value = self._vote(img, H, wbox)
+            if value is not None:
+                return value, spot
+        return None
 
     # ------------------------------------------------------------ the SCAN RESULTS panel
     # Its rows are found by their labels (orange), in English or German; each number sits right of its
@@ -1426,10 +1471,10 @@ class ScanReader:
                         now, hit = time.time(), None
                         if spot:  # follow it: a small box round where it was
                             cx, cy = spot
-                            hit = self._look(win, (max(0, cx - .12), max(0, cy - .08), min(1, cx + .12), min(1, cy + .08)), skip)
+                            hit = self._look(win, (max(0, cx - .12), max(0, cy - .08), min(1, cx + .12), min(1, cy + .08)), skip, deep=True)
                         if hit is None and now - last_mid > (0.6 if misses < 30 else 0.9):
                             last_mid = now
-                            hit = self._look(win, (.30, .15, .70, .75), skip)  # round the crosshair
+                            hit = self._look(win, (.30, .10, .70, .75), skip, deep=True)  # round the crosshair and the cockpit screens
                         if hit is None and now - last_full > (3 if misses < 30 else 6):
                             last_full = now
                             hit = self._look(win, (0, 0, 1, 1), skip)

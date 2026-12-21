@@ -111,10 +111,16 @@ Die Klasse `ScanReader` in `bridge.py` liest mit der Windows-Texterkennung (`Win
 - Bilder bleiben im Speicher und werden nach dem Lesen verworfen.
 
 **RS-Zahl:**
-1. Lesebereiche in dieser Reihenfolge: um die letzte Fundstelle, die Bildmitte (alle 0,6 s), das ganze Fenster (alle 3 s).
-2. Nur weiße Schrift bleibt erhalten. Dafür wird das Minimum aus R, G und B gebildet und mit einem Schwellwert verglichen.
+1. Lesebereiche in dieser Reihenfolge: um die letzte Fundstelle, die Bildmitte samt Cockpit-Bildschirmen
+   (x 0,30–0,70, y 0,10–0,75, alle 0,6 s), das ganze Fenster (alle 3 s).
+2. Erst nur weiße Schrift (Minimum aus R, G und B gegen einen Schwellwert). Findet das in der Mitte und um die
+   Fundstelle nichts, folgen Graustufen und weiße Schrift weich, beide etwa 3-fach vergrößert (`deep`). So kommen die
+   kleinen Zahlen mit farbigen Rändern unter dem Radar-MFD (z. B. Drake Golem) heraus.
 3. Die Zahl muss das k-fache (1 bis 60) einer Erz-Signatur sein, auf 0,2 % genau.
-4. Sie gilt, wenn sie zweimal gleich gelesen wurde.
+4. Jeder Kandidat wird in einem engen Ausschnitt um ihn in 12 Varianten (weiß und grau, mehrere Größen) nochmal
+   gelesen (`_vote`); es zählt nur eine klare Mehrheit. Das fängt z. B. „3,600“ statt „8,600“ ab.
+5. Sie gilt, wenn sie zweimal gleich gelesen wurde.
+6. Test ohne Spiel: `_find(bild, ox, oy, W, H, skip, deep)` nimmt ein fertiges Bild, z. B. einen Screenshot.
 
 **Feld SCAN RESULTS:**
 1. Gesucht wird rechts der Mitte, jedes vierte Mal im ganzen Fenster. Danach folgt der Leser der Fundstelle.
