@@ -1692,9 +1692,18 @@ function pollContracts() {
 }
 pollContracts();
 const normTitle = (t) => (t || "").toLowerCase().replace(/\[[^\]]*\]|\d+\s*xp/g, "").replace(/[^a-z0-9äöüß]+/g, "");
-const LOG_STATE = { completed: ["abgeschlossen", "completed"], abandoned: ["abgebrochen", "abandoned"], failed: ["fehlgeschlagen", "failed"] };
+const LOG_STATE = { completed: ["abgeschlossen", "completed"], abandoned: ["abgebrochen", "abandoned"], failed: ["fehlgeschlagen", "failed"],
+                    deactivate: ["beendet", "ended"], withdrawn: ["zurückgezogen", "withdrawn"] };
+// The game keeps reporting a contract as tracked for a while after it is finished (the telemetry has no
+// contract state). If the newest contract of that title in Game.log is already over, the log wins.
+function staleLive(live) {
+  if (!live) return null;
+  const same = logContracts.filter((c) => (live.contract_id && c.definition_id === live.contract_id) || normTitle(c.title) === normTitle(live.title));
+  if (!same.length || same.some((c) => c.state === "active")) return null;
+  return same.reduce((a, b) => ((b.accepted || "") > (a.accepted || "") ? b : a));
+}
 function contractEntries() {
-  const live = liveContract;
+  const live = staleLive(liveContract) ? null : liveContract;
   const isLive = (c) => live && ((live.contract_id && c.definition_id === live.contract_id) || normTitle(c.title) === normTitle(live.title));
   const list = [];
   const liveLog = live ? logContracts.find((c) => c.state === "active" && isLive(c)) : null;
@@ -1713,7 +1722,7 @@ function objStats(objs) {
   return { total, done, current: objs.find((o) => o.state === "active") };
 }
 function renderContract() {
-  const live = liveContract;
+  const live = staleLive(liveContract) ? null : liveContract;
   const list = contractEntries();
   if (!list.some((e) => e.key === missionView)) missionView = null;
   const entry = list.find((e) => e.key === missionView) || list[0] || null;
@@ -1772,6 +1781,7 @@ function renderContract() {
   rememberGoal(live);
   const goal = tidyGoal(v?.current_objective?.text);
   jobText = [v?.title, goal, ...objs.map((o) => o.text), ...goalsOf(v)].filter(Boolean).join("\n");
+  jobEnded = entry?.kind === "ended"; // a finished contract asks for nothing any more
   // the other accepted contracts: their ores count as well (scan values fitting any of them light up)
   jobOthers = list.filter((e) => e !== entry && (e.kind === "live" || e.kind === "held")).map((e) => {
     const c = e.kind === "live" ? live : null;
@@ -2001,7 +2011,7 @@ function sigMatches(v) {
   return out.sort((a, b) => exact(a) - exact(b) || job(a) - job(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
 }
 // ---- ores a mining contract asks for, and the radar numbers they show (base signature × rocks)
-let jobText = "", jobWiki = "", jobOres = [], jobOthers = [];
+let jobText = "", jobWiki = "", jobOres = [], jobOthers = [], jobEnded = false;
 // The telemetry sends only the current objective ("Mine Iron (RS 4270) Asteroids: %ls"); the next one
 // ("Mine Aluminium (RS 4285)") comes later. Every objective with an RS value seen for a contract is kept.
 const JOB_GOALS_KEY = "sc-job-goals";
@@ -2088,7 +2098,7 @@ function oreWhere(o) {
 }
 function sigNow() { return Number(($("#sig-input")?.value || "").replace(/[^0-9]/g, "")) || 0; }
 function renderJobOres() {
-  const mine = findJobOres(`${jobText}\n${jobWiki}`);
+  const mine = jobEnded ? [] : findJobOres(`${jobText}\n${jobWiki}`);
   const others = [];
   for (const c of jobOthers)
     for (const o of findJobOres(c.text))
