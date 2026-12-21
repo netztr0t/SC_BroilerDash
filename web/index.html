@@ -317,6 +317,27 @@
   .layout-reset { margin-left: auto; background: none; border: 1px solid var(--border); color: var(--accent); border-radius: 4px;
                   padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer; }
   .layout-reset[hidden] { display: none; }
+  .tab-open { display: inline-flex; align-items: center; gap: 6px; }
+  .tab-open[hidden] { display: none; }
+  .tab-open:not(.layout-reset[hidden]) { margin-left: 8px; }
+  #layout-reset[hidden] + .tab-open { margin-left: auto; }
+  .tab-open .ico, .tab-dlg h3 .ico { width: 15px; height: 15px; }
+  .tab-open.on { border-color: var(--good); color: var(--good); }
+  .tab-dlg { max-width: 640px; width: calc(100% - 40px); background: var(--surface); color: var(--ink); border: 1px solid var(--accent);
+             border-radius: 6px; padding: 18px 22px; box-shadow: 0 0 40px rgba(0, 0, 0, .6), 0 0 18px var(--accent-glow); }
+  .tab-dlg::backdrop { background: rgba(0, 0, 0, .6); }
+  .tab-dlg h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--accent); letter-spacing: .1em; text-transform: uppercase; font-size: 14px; }
+  .tab-sw { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+  .tab-msg:empty { display: none; }
+  .tab-msg { color: var(--warning); font-size: 13px; }
+  .tab-qr { display: flex; gap: 18px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+  .tab-qr[hidden] { display: none; }
+  .tab-code svg { display: block; width: 190px; height: 190px; border-radius: 4px; }
+  .tab-how { flex: 1 1 260px; font-size: 13px; line-height: 1.45; }
+  .tab-how p { margin: 0 0 8px; }
+  .tab-url { font: 600 15px ui-monospace, monospace; color: var(--accent); user-select: all; }
+  .tab-note { font-size: 12px; color: var(--ink-2); margin: 12px 0 0; }
+  .tab-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
   .kv dt { color: var(--ink-2); }
   .c-title { font-size: 17px; font-weight: 600; margin: 0 0 2px; overflow-wrap: anywhere; }
@@ -733,6 +754,7 @@
   <!-- Own line icons (not game artwork) -->
   <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M12 7.5 16.5 10v5L12 17.5 7.5 15v-5z"/><path d="M12 2.5v5M21 7.5 16.5 10M3 7.5 7.5 10"/></symbol>
   <symbol id="i-planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/><ellipse cx="12" cy="12" rx="10" ry="3.2" transform="rotate(-22 12 12)"/></symbol>
+  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M10.5 18.5h3"/></symbol>
   <symbol id="i-ship" viewBox="0 0 24 24"><path d="M12 2.5 15 11l5.5 4.5-1 2L15 16l-1 4.5h-4L9 16l-4.5 1.5-1-2L9 11z"/><path d="M12 7v6"/></symbol>
   <symbol id="i-rover" viewBox="0 0 24 24"><path d="M3 15V11l2.5-4h9l3 4H21v4z"/><path d="M8 7v4M14 7v4M3 11h18"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/></symbol>
   <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M6 21v-5.5A4.5 4.5 0 0 1 10.5 11h3a4.5 4.5 0 0 1 4.5 4.5V21"/><path d="M9.5 21v-4M14.5 21v-4"/></symbol>
@@ -1062,7 +1084,25 @@
   <span data-k="perf"></span>
   <span>Daten: offizielle Star Citizen Telemetry API (Schema sc.game.telemetry.v1)</span>
   <button type="button" id="layout-reset" class="layout-reset" hidden>Kachel-Anordnung zurücksetzen</button>
+  <button type="button" id="tab-open" class="layout-reset tab-open" hidden><svg class="ico"><use href="#i-tablet"/></svg>Tablet</button>
 </footer>
+<dialog id="tab-dlg" class="tab-dlg">
+  <h3><svg class="ico"><use href="#i-tablet"/></svg>Tablet-Zugang</h3>
+  <label class="tab-sw"><input type="checkbox" id="tab-on"> <span>Dashboard im Heimnetz freigeben</span></label>
+  <p class="tab-msg" id="tab-msg"></p>
+  <div class="tab-qr" id="tab-qr" hidden>
+    <div class="tab-code" id="tab-code"></div>
+    <div class="tab-how">
+      <p><b>Mit der Kamera des Tablets oder Handys scannen.</b> Danach geht es auch ohne Code unter</p>
+      <p class="tab-url" id="tab-url"></p>
+      <p>Das Gerät muss im selben WLAN/Netz sein. Schalter am Tablet funktionieren wie am PC – das Spiel bleibt im Vordergrund, die Maus bleibt im Spiel.</p>
+      <p>Fragt Windows nach der Firewall: <b>Private Netzwerke</b> erlauben.</p>
+      <button type="button" class="layout-reset" id="tab-newkey">Neuer Schlüssel – sperrt alle bisherigen Geräte aus</button>
+    </div>
+  </div>
+  <p class="tab-note">Nur Geräte, die den QR-Code gescannt haben, kommen hinein. Der Schlüssel steckt im Code; teile ihn nicht.</p>
+  <div class="tab-foot"><button type="button" class="layout-reset" id="tab-close">Schließen</button></div>
+</dialog>
 
 <script>
 // ------------------------------------------------------------- language
@@ -1086,7 +1126,14 @@ const EXACT = {
   "wählen": "select", "Werkzeug": "tool", "Strahlen": "beams", "drehen": "rotate", "umschalten": "toggle", "zentrieren": "center",
   "näher": "closer", "weiter": "further", "fest/frei": "fixed/free", "an/aus": "on/off", "Funkruf": "Hail", "an Ziel": "target", "anfragen": "request",
   "öffnen": "open", "schließen": "close",
-  "Ton": "Sound", "Module benennen": "Name modules",
+  "Ton": "Sound", "Tablet-Zugang": "Tablet access", "Dashboard im Heimnetz freigeben": "Share the dashboard in the home network",
+  "Mit der Kamera des Tablets oder Handys scannen.": "Scan with the camera of the tablet or phone.",
+  "Danach geht es auch ohne Code unter": "After that it also works without the code at",
+  "Fragt Windows nach der Firewall:": "If Windows asks about the firewall:", "Private Netzwerke": "Private networks", "erlauben.": "allow.",
+  "Neuer Schlüssel – sperrt alle bisherigen Geräte aus": "New key – locks out every device so far", "Schließen": "Close",
+  "Nur Geräte, die den QR-Code gescannt haben, kommen hinein. Der Schlüssel steckt im Code; teile ihn nicht.": "Only devices that scanned the QR code get in. The key is inside the code; don't share it.",
+  "Das Gerät muss im selben WLAN/Netz sein. Schalter am Tablet funktionieren wie am PC – das Spiel bleibt im Vordergrund, die Maus bleibt im Spiel.": "The device has to be in the same Wi-Fi/network. Switches on the tablet work like on the PC – the game stays in front, the mouse stays in the game.",
+  "Module benennen": "Name modules",
   "Das Spiel meldet die verbauten Module nicht. Trag ein, was in welchem Slot steckt – gilt für dieses Schiff.": "The game does not report the fitted modules. Enter what sits in which slot – applies to this ship.",
   "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
   "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
@@ -2276,6 +2323,32 @@ $("#c-ores").addEventListener("click", (e) => {
   const b = e.target.closest(".ore-job-t");
   if (b) { missionView = b.dataset.key; renderContract(); }
 });
+// ---- tablet access: the bridge serves the dashboard in the home network, only to devices with the key
+const ON_PC = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+function tabShow(st) {
+  $("#tab-open").classList.toggle("on", !!st?.running);
+  if (!st) { $("#tab-msg").textContent = t("Bridge nicht erreichbar.", "Bridge not reachable."); return; }
+  $("#tab-on").checked = !!st.on;
+  $("#tab-msg").textContent = st.error ? st.error : st.on && !st.running ? t("Startet …", "Starting …") : "";
+  $("#tab-qr").hidden = !st.running;
+  if (st.running) {
+    writeHTML($("#tab-code"), st.qr || `<p>${t("QR-Code nicht verfügbar – Adresse samt Schlüssel:", "QR code not available – address with key:")}<br><code>${esc(st.url)}</code></p>`);
+    $("#tab-url").textContent = st.address || "";
+  }
+}
+const tabLoad = () => fetch("/tablet").then((r) => r.json()).then(tabShow).catch(() => tabShow(null));
+const tabPost = (body) => fetch("/tablet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  .then((r) => r.json()).then(tabShow).catch(() => tabShow(null));
+if (ON_PC) {
+  $("#tab-open").hidden = false;
+  tabLoad();
+  $("#tab-open").addEventListener("click", () => { $("#tab-dlg").showModal(); tabLoad(); });
+  $("#tab-close").addEventListener("click", () => $("#tab-dlg").close());
+  $("#tab-on").addEventListener("change", () => tabPost({ on: $("#tab-on").checked }));
+  $("#tab-newkey").addEventListener("click", () => {
+    if (confirm(t("Neuen Schlüssel erzeugen? Alle Geräte müssen den QR-Code neu scannen.", "Create a new key? Every device has to scan the QR code again."))) tabPost({ on: true, new_key: true });
+  });
+}
 $("#sig-clear").addEventListener("click", () => { $("#sig-input").value = ""; renderSig(); $("#sig-input").focus(); });
 let resKey = null;
 function loadResources(hier) {

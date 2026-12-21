@@ -25,6 +25,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
   - [Energie & Steuerung](#energie--steuerung)
   - [Abbau: Signatur-Rechner und Scan-Ergebnis](#abbau-signatur-rechner-und-scan-ergebnis)
   - [Kacheln anordnen, Sprache, Einheiten](#kacheln-anordnen-sprache-einheiten)
+  - [Tablet oder Handy](#tablet-oder-handy)
 - [Datenschutz](#datenschutz)
 - [Häufige Probleme](#häufige-probleme)
 - [Datenquellen und Lizenzen](#datenquellen-und-lizenzen)
@@ -163,7 +164,7 @@ Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eing
 
 - Das Spiel nimmt Aktionen nur an, wenn sein Fenster aktiv ist und du im passenden Sitz sitzt. Deshalb holt das
   Dashboard das Spielfenster vor jeder Aktion kurz nach vorn. Am bequemsten bedienst du es vom Tablet oder Handy aus,
-  siehe [Entwicklung → Optionen](docs/ENTWICKLUNG.md#optionen).
+  siehe [Tablet oder Handy](#tablet-oder-handy).
 - Selbstzerstörung und Schleudersitz sind gesperrt. CIG begrenzt die Zahl der Aktionen stark; sie sind für Eingaben
   des Spielers gedacht, nicht für Automatisierung.
 - Das **Energiebudget** ist eingeklappt: Die Kopfzeile „Kraftwerk-Leistung“ zeigt die Segmente und bei Bedarf
@@ -242,12 +243,28 @@ Voraussetzungen für das Auto-Lesen:
 
 ![Englische Oberfläche](docs/bilder/dashboard-englisch.webp)
 
+### Tablet oder Handy
+
+Das Dashboard lässt sich auf einem Tablet oder Handy im selben WLAN öffnen. Dann bleibt das Spiel am PC im Vordergrund
+und die Maus im Spiel; die Schalter funktionieren vom Tablet aus genauso.
+
+1. Am PC unten rechts auf **Tablet** klicken und *Dashboard im Heimnetz freigeben* einschalten.
+2. Fragt Windows nach der Firewall: **Private Netzwerke** erlauben.
+3. Den **QR-Code** mit der Kamera des Tablets scannen. Danach geht es auch ohne Code unter der angezeigten Adresse
+   (z. B. `http://192.168.1.20:8742/`).
+
+- Hinein kommen nur Geräte, die den QR-Code gescannt haben: Er enthält einen Schlüssel, den sich das Gerät merkt.
+  Andere Geräte im Netz sehen nur „Kein Zugang“.
+- **Neuer Schlüssel** sperrt alle bisherigen Geräte aus.
+- Passphrase und Tablet-Schalter lassen sich nur am PC ändern.
+- Die Freigabe bleibt nach einem Neustart an, bis du sie ausschaltest. Der Knopf *Tablet* ist grün, solange sie an ist.
+
 ---
 
 ## Datenschutz
 
-- Das Dashboard läuft **nur auf deinem PC** (http://localhost:8742). Ohne die Option `--host` ist es von anderen
-  Geräten aus nicht erreichbar.
+- Das Dashboard läuft **nur auf deinem PC** (http://localhost:8742). Von anderen Geräten aus ist es nur erreichbar,
+  wenn du den [Tablet-Zugang](#tablet-oder-handy) einschaltest – und dann nur mit dem Schlüssel aus dem QR-Code.
 - Die **Passphrase** bleibt auf deinem PC und wird nie verschickt.
 - An das Wiki ([api.star-citizen.wiki](https://api.star-citizen.wiki), [starcitizen.tools](https://starcitizen.tools))
   gehen nur Namen und IDs aus dem Spiel:

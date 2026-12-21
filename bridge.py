@@ -1562,13 +1562,186 @@ SCAN_READER = ScanReader()
 PASS_RE = re.compile(r"^[\x21-\x7e]{1,128}$")  # printable ASCII, as the game allows
 
 
+class QuietServer(ThreadingHTTPServer):
+    daemon_threads = True
+    tablet = False  # True for the server that answers the local network (tablet access)
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return  # browser tab closed or reloaded
+        super().handle_error(request, client_address)
+
+
+def lan_ip() -> str | None:
+    """This PC's address in the local network (the one its default route uses). Nothing is sent."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))  # UDP connect only picks the route, no packet leaves
+        ip = s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+    return None if not ip or ip.startswith("127.") or ip == "0.0.0.0" else ip
+
+
+class Tablet:
+    """Tablet access: a second web server on this PC's LAN address, switched on from the dashboard.
+
+    Only devices that opened the link with the key (QR code on the PC) get in: the key is kept as a
+    cookie on the tablet. A new key locks out every tablet that has the old one. The setting and the
+    key are kept in CONFIG_DIR/tablet.json.
+    """
+
+    FILE = "tablet.json"
+
+    def __init__(self) -> None:
+        import secrets
+        self._lock = threading.Lock()
+        self._server: QuietServer | None = None
+        self.ip: str | None = None
+        self.error = ""
+        self.port = 0
+        self.handler = None
+        data = {}
+        try:
+            data = json.loads((CONFIG_DIR / self.FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        self.on = bool(data.get("on"))
+        self.key = str(data.get("key") or secrets.token_urlsafe(12))
+
+    def _save(self) -> None:
+        try:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            (CONFIG_DIR / self.FILE).write_text(json.dumps({"on": self.on, "key": self.key}), encoding="utf-8")
+        except OSError as err:
+            print(f"[bridge] Tablet-Einstellung nicht gespeichert: {err}", file=sys.stderr)
+
+    def configure(self, port: int, handler) -> None:
+        self.port, self.handler = port, handler
+        if self.on:
+            with self._lock:
+                self._start()
+
+    def _start(self) -> None:
+        self.error = ""
+        if self._server:
+            return
+        ip = lan_ip()
+        if not ip:
+            self.error = "Kein lokales Netzwerk gefunden."
+            return
+        try:
+            server = QuietServer((ip, self.port), self.handler)
+        except OSError as err:
+            self.error = f"Netzwerk-Port {self.port} nicht verfügbar ({err.strerror or err})."
+            return
+        server.tablet = True
+        self._server, self.ip = server, ip
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        print(f"[bridge] Tablet-Zugang an: http://{ip}:{self.port}/ (nur mit Schlüssel aus dem QR-Code)")
+
+    def _stop(self) -> None:
+        server, self._server = self._server, None
+        if server:
+            server.shutdown()
+            server.server_close()
+            print("[bridge] Tablet-Zugang aus.")
+
+    def set(self, on: bool, new_key: bool = False) -> dict:
+        import secrets
+        with self._lock:
+            if new_key:
+                self.key = secrets.token_urlsafe(12)
+            self.on = on
+            self._save()
+            if on:
+                self._start()
+            else:
+                self._stop()
+                self.error = ""
+        return self.status()
+
+    def link(self) -> str | None:
+        return f"http://{self.ip}:{self.port}/?k={self.key}" if self._server and self.ip else None
+
+    def status(self) -> dict:
+        link = self.link()
+        qr = ""
+        if link:
+            try:
+                import io
+                import segno
+                buf = io.BytesIO()
+                segno.make(link, error="m").save(buf, kind="svg", scale=5, border=3, dark="#000", light="#fff", xmldecl=False)
+                qr = buf.getvalue().decode("utf-8")
+            except ImportError:
+                qr = ""
+        return {"on": self.on, "running": bool(self._server), "url": link, "address": f"http://{self.ip}:{self.port}/" if link else None,
+                "qr": qr, "error": self.error}
+
+    def key_ok(self, key: str) -> bool:
+        import hmac
+        return bool(key) and hmac.compare_digest(key.encode(), self.key.encode())
+
+
+TABLET = Tablet()
+
+
 def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actions: bool):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):  # keep the console quiet
             pass
 
+        def _local(self) -> bool:
+            # the PC itself, on the normal (localhost) server
+            return not self.server.tablet and self.client_address[0] in ("127.0.0.1", "::1")
+
+        def _tablet_ok(self) -> bool:
+            """Requests on the tablet server need the key: from the link once, then from the cookie."""
+            if not self.server.tablet:
+                return True
+            from http.cookies import SimpleCookie
+            jar = SimpleCookie()
+            try:
+                jar.load(self.headers.get("Cookie", ""))
+            except Exception:
+                pass
+            return TABLET.key_ok(jar["sct"].value if "sct" in jar else "")
+
+        def _locked(self) -> None:
+            body = ("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                    "<body style='font:16px system-ui;background:#0b1620;color:#dde;padding:30px'>"
+                    "<h2>SC Telemetrie</h2><p>Kein Zugang. Öffne das Dashboard am PC, schalte dort <b>Tablet</b> ein "
+                    "und scanne den QR-Code mit diesem Gerät.</p><p>No access. Scan the QR code shown on the PC.</p>").encode("utf-8")
+            self.send_response(HTTPStatus.FORBIDDEN)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_GET(self):
             path = self.path.split("?", 1)[0]
+            if self.server.tablet and path in ("/", "/index.html"):
+                key = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("k", [""])[0]
+                if TABLET.key_ok(key):  # first visit from the QR code: keep the key as a cookie, drop it from the address
+                    self.send_response(HTTPStatus.SEE_OTHER)
+                    self.send_header("Set-Cookie", f"sct={TABLET.key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict")
+                    self.send_header("Location", "/")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+            if not self._tablet_ok():
+                self._locked()
+                return
+            if path == "/tablet":
+                if not self._local():
+                    self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
+                    return
+                self._json(TABLET.status())
+                return
             if path == "/events":
                 self._events()
             elif path == "/mission":
@@ -1605,11 +1778,26 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 self.send_error(HTTPStatus.NOT_FOUND)
 
         def do_POST(self):
+            if not self._tablet_ok():
+                self._locked()
+                return
+            if self.path == "/tablet":
+                if not self._local():
+                    self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
+                    return
+                try:
+                    length = min(int(self.headers.get("Content-Length", 0)), 1024)
+                    body = json.loads(self.rfile.read(length) or b"{}")
+                except ValueError:
+                    body = {}
+                self._json(TABLET.set(bool(body.get("on")), bool(body.get("new_key"))))
+                return
             if self.path == "/action":
                 self._action()
                 return
             if self.path == "/scan-ocr":
-                if self.client_address[0] not in ("127.0.0.1", "::1"):
+                # the PC, or a tablet with the key (it keeps Auto-Lesen running while the game is in front)
+                if not (self._local() or self.server.tablet):
                     self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
                     return
                 try:
@@ -1622,7 +1810,7 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             if self.path != "/passphrase":
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            if self.client_address[0] not in ("127.0.0.1", "::1"):
+            if not self._local():
                 self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
                 return
             try:
@@ -1643,7 +1831,7 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             self.end_headers()
 
         def _action(self) -> None:
-            local = self.client_address[0] in ("127.0.0.1", "::1")
+            local = self._local() or self.server.tablet  # a tablet has the key (checked in do_POST)
             if not local and not remote_actions:
                 self._json({"ok": False, "status": "FORBIDDEN",
                             "message": "Steuern nur am PC – oder Bridge mit --remote-actions starten."})
@@ -1751,24 +1939,20 @@ def main() -> None:
     secret = Secret(passphrase)
     hub = Hub()
 
-    class QuietServer(ThreadingHTTPServer):
-        def handle_error(self, request, client_address):
-            if isinstance(sys.exc_info()[1], ConnectionError):
-                return  # browser tab closed or reloaded
-            super().handle_error(request, client_address)
-
     shown = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     url = f"http://{shown}:{args.port}/"
     try:
         actions = ActionClient(target, secret, focus=not args.no_focus)
-        server = QuietServer((args.host, args.port), make_handler(hub, secret, actions, args.remote_actions))
+        handler = make_handler(hub, secret, actions, args.remote_actions)
+        server = QuietServer((args.host, args.port), handler)
     except OSError:
         # port taken - most likely the dashboard is already running: just show it
         print(f"[bridge] Port {args.port} ist belegt - läuft das Dashboard schon? Öffne {url}")
         if open_browser:
             webbrowser.open(url)
         return
-    server.daemon_threads = True
+    if args.host in ("127.0.0.1", "localhost", "::1"):
+        TABLET.configure(args.port, handler)  # with --host 0.0.0.0 the whole network sees it anyway
     threading.Thread(target=stream_loop, args=(hub, target, secret), daemon=True).start()
     if not args.no_game_log:
         if args.game_log:

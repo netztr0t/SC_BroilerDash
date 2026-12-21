@@ -41,14 +41,17 @@ und ohne Fremdbibliotheken.
 | `--passphrase …` | Passphrase (sonst `passphrase.txt`, Umgebungsvariable `SC_TELEMETRY_PASSPHRASE` oder Abfrage im Browser) |
 | `--target host:port` | andere gRPC-Adresse (Standard `127.0.0.1:2942`) |
 | `--port 9000` | anderer HTTP-Port (Standard 8742) |
-| `--host 0.0.0.0` | Dashboard im LAN freigeben (`http://<PC-IP>:8742/`). **Ohne Anmeldung**, nur im eigenen Netz verwenden |
-| `--remote-actions` | Schalter auch von anderen Geräten im LAN erlauben (sonst nur vom PC selbst) |
+| `--host 0.0.0.0` | Dashboard im ganzen LAN freigeben, **ohne Schlüssel** (alt; besser der Tablet-Zugang im Dashboard) |
+| `--remote-actions` | mit `--host 0.0.0.0`: Schalter auch von anderen Geräten erlauben |
 | `--no-focus` | Spielfenster vor Aktionen nicht nach vorn holen |
 | `--game-log PFAD` | Pfad zur `Game.log` (Standard: wird auf allen Laufwerken gesucht, LIVE/PTU/EPTU/…) |
 | `--no-game-log` | `Game.log` nicht lesen (keine Auftragsliste) |
 | `--open` / `--no-open` | Browser beim Start öffnen oder nicht |
 
-Tablet als Bedienteil: `bridge.py --host 0.0.0.0 --remote-actions` und auf dem Tablet `http://<PC-IP>:8742/` öffnen.
+Tablet als Bedienteil: im Dashboard *Tablet* einschalten (siehe README). Die Bridge startet dann einen zweiten
+Webserver auf der LAN-Adresse des PCs (gleicher Port). Dort braucht jede Anfrage den Schlüssel: einmal als `?k=…` aus dem
+QR-Code, danach als Cookie `sct` (HttpOnly, SameSite=Strict). `/tablet` und `/passphrase` gehen nur vom PC selbst.
+Einstellung und Schlüssel liegen in `tablet.json` (Konfigurationsordner, nicht im Repo).
 
 ## Test ohne Spiel
 
@@ -100,6 +103,7 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
 | `GET /actions` | vom Spiel gemeldete Aktionen |
 | `POST /action` | Aktion auslösen (nur Aktionen aus `ALLOWED_ACTIONS`) |
+| `GET/POST /tablet` | Tablet-Zugang: Status mit Link und QR-Code (SVG) bzw. `{on, new_key}`; nur vom PC |
 | `GET /signatures` | Signaturtabelle aller Erze (`schema` 2: jedes Erz mit `where` = [Ort, System, Planet, Typ, Anteil %, Gruppenanteil %], nach Anteil sortiert) |
 | `GET/POST /scan-ocr` | Status bzw. Ein/Aus des Auto-Lesens (`{on, seat, job}`, POST nur von localhost; `job` = Signaturen der Auftragserze, die zuerst gelesen werden). Der Status enthält `last` und `recent` (die letzten 12 Werte) |
 
