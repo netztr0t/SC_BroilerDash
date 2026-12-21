@@ -76,6 +76,12 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 3. Beim ersten Start fragt das Dashboard nach der **Passphrase** aus dem Spiel (siehe unten). Sie wird nur auf deinem PC
    gespeichert (`%APPDATA%\SC-Telemetrie`).
 
+> **Windows-Warnung „Der Computer wurde durch Windows geschützt“:** Der Installer ist nicht digital signiert, darum
+> warnt Microsoft Defender SmartScreen bei unbekannten Programmen. Auf **„Weitere Informationen“** klicken, dann auf
+> **„Trotzdem ausführen“**. Ob die Datei echt ist, zeigt ihre Prüfsumme: in PowerShell
+> `Get-FileHash "$env:USERPROFILE\Downloads\SC-Telemetrie-Setup-<version>.exe"` und mit dem SHA-256-Wert in den
+> Release-Notizen vergleichen.
+
 ### Aus dem Quellcode
 
 Voraussetzung: Windows und Python 3.11 oder neuer.
