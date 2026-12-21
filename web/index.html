@@ -278,6 +278,19 @@
   .c-objs li.done::before { content: "✓"; color: var(--good, #3ddc97); }
   .c-objs li.failed::before { content: "✕"; color: var(--critical, #ff5a5a); }
   .c-state.ended { color: var(--ink-2); }
+  .c-ores { margin: 12px 0 12px; border-top: 1px solid var(--grid); padding-top: 10px; display: grid; gap: 8px; }
+  .c-ores .k { display: block; color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .ore-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+  .ore-h b { color: var(--ink); }
+  .ore-h small { color: var(--ink-2); font-size: 11px; }
+  .ore-ks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .ore-ks span { font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 7px; border: 1px solid var(--border); border-radius: 3px; color: var(--ink); }
+  .ore-ks span i { font-style: normal; color: var(--accent); margin-right: 3px; }
+  .ore-ks span.hit { border-color: var(--accent); background: rgba(79, 216, 255, .15); }
+  .ore-note { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+  .sig-job { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
+             color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; vertical-align: 1px; }
+  .rock-comp li.job span:first-child { color: var(--accent); font-weight: 600; }
   .c-hint { margin: 0 0 10px; padding: 7px 10px; font-size: 12px; line-height: 1.45; color: var(--ink-2);
             border: 1px dashed var(--border); border-radius: 4px; }
   .c-wiki { margin-top: 14px; border-top: 1px solid var(--grid); padding-top: 10px; font-size: 13px; }
@@ -789,6 +802,7 @@
       <p class="c-giver" data-k="c-giver"></p>
       <div class="c-obj"><span class="k">Aktuelles Ziel</span><span data-k="c-obj">—</span></div>
       <ul class="c-objs" id="c-objs" hidden></ul>
+      <div class="c-ores" id="c-ores" hidden></div>
       <div class="meter" id="m-cprog"><div class="row"><span class="lbl">Ziele erledigt<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <dl class="kv">
         <dt>Endet</dt><dd data-k="c-ends">—</dd>
@@ -1570,6 +1584,8 @@ function renderContract() {
   set("c-progress", v && objTotal ? `${done} / ${objTotal}` : "");
   meter("m-cprog", objTotal ? done / objTotal : undefined, objTotal ? t(`${done} von ${objTotal}`, `${done} of ${objTotal}`) : "—");
   loadMission(v);
+  jobText = [v?.title, v?.current_objective?.text, ...objs.map((o) => o.text)].filter(Boolean).join("\n");
+  renderJobOres();
   const ends = num(v?.ends_at_unix_ms);
   if (ok(ends) && ends > 0) {
     const left = (ends - Date.now()) / 1000;
@@ -1606,6 +1622,7 @@ function loadMission(c) {
   const key = c ? `${c.contract_id || ""}|${c.title || ""}` : null;
   if (key === missionKey) return;
   missionKey = key;
+  jobWiki = "";
   if (!c) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = `<div class="note">Suche Missionsbeschreibung im Wiki …</div>`;
@@ -1613,6 +1630,8 @@ function loadMission(c) {
   fetch(`/mission?${q}`).then((r) => r.json()).then((m) => {
     if (missionKey !== key) return; // contract changed meanwhile
     box.innerHTML = missionHTML(m);
+    jobWiki = m.found ? [m.mission_type, m.description].filter(Boolean).join("\n") : "";
+    renderJobOres();
   }).catch(() => { if (missionKey === key) { box.innerHTML = `<div class="note">Wiki nicht erreichbar.</div>`; missionKey = null; } });
 }
 function missionHTML(m) {
@@ -1731,6 +1750,7 @@ function oresHere() {
   for (const g of resData?.groups || []) for (const it of g.items || []) if (it.label) here.set(it.label, it.chance);
   return here;
 }
+const isJobOre = (name) => jobOres.some((o) => o.label === name);
 function sigMatches(v) {
   const here = oresHere(), bySig = new Map();
   const add = (name, sig, type) => {
@@ -1752,13 +1772,62 @@ function sigMatches(v) {
   }
   // exact hits first, among them ores of this place, then fewer rocks
   const exact = (m) => (m.dev <= 0.002 ? 0 : 1);
-  return out.sort((a, b) => exact(a) - exact(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
+  const job = (m) => (m.items.some((i) => isJobOre(i.name)) ? 0 : 1);
+  return out.sort((a, b) => exact(a) - exact(b) || job(a) - job(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
+}
+// ---- ores a mining contract asks for, and the radar numbers they show (base signature × rocks)
+let jobText = "", jobWiki = "", jobOres = [];
+// names the game or its German text uses where the wiki spells them differently
+const ORE_ALIAS = { quantanium: "Quantainium", aluminium: "Aluminum", eisen: "Iron", kupfer: "Copper", zinn: "Tin",
+  quarz: "Quartz", eis: "Ice", silizium: "Silicon", wolfram: "Tungsten", korund: "Corundum", beryll: "Beryl",
+  hephaestanit: "Hephaestanite", laranit: "Laranite", taranit: "Taranite", torit: "Torite", bexalit: "Bexalite",
+  aslarit: "Aslarite", riccit: "Riccite" };
+const JOB_WORDS = /\bmin(e|es|ed|ing|er|ers)\b|abbau|\berz|\bores?\b|\braw\b|\broh|\bextract|gestein|\brocks?\b/i;
+// how many rocks a deposit usually has: ship clusters are small, ROC and hand gems come in bigger groups
+const JOB_KMAX = { "Ship Mining": 6, "Vehicle Mining": 8, "FPS Mining": 8 };
+const reEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function oreBook() {
+  const book = new Map();
+  const put = (label, sig, type, tier) => { if (label && sig && !book.has(label.toLowerCase())) book.set(label.toLowerCase(), { label, sig, type, tier }); };
+  for (const o of sigTable?.ores || []) if (o.kind === "mineable") put(o.label, o.signature, o.mining_type, o.tier);
+  for (const g of resData?.groups || []) if (g.kind === "mineable" || !g.kind) for (const it of g.items || []) put(it.label, it.signature, g.mining_type, it.tier);
+  return book;
+}
+function findJobOres() {
+  const text = `${jobText}\n${jobWiki}`.toLowerCase();
+  if (!text.trim() || !JOB_WORDS.test(text)) return [];
+  const book = oreBook(), found = new Map();
+  const pos = (w) => { const m = new RegExp(`(^|[^a-zäöüß])${reEsc(w)}(?![a-zäöüß])`).exec(text); return m ? m.index : -1; };
+  const add = (o, i) => { if (o && i >= 0 && !(found.get(o.label) <= i)) found.set(o.label, i); };
+  for (const [name, o] of book) add(o, pos(name));
+  for (const [alias, label] of Object.entries(ORE_ALIAS)) add(book.get(label.toLowerCase()), pos(alias));
+  // in the order the text names them
+  return [...found].sort((a, b) => a[1] - b[1]).slice(0, 4).map(([label]) => book.get(label.toLowerCase()));
+}
+function sigNow() { return Number(($("#sig-input")?.value || "").replace(/[^0-9]/g, "")) || 0; }
+function renderJobOres() {
+  jobOres = findJobOres();
+  const box = $("#c-ores");
+  box.hidden = !jobOres.length;
+  const here = oresHere(), now = sigNow();
+  writeHTML(box, !jobOres.length ? "" : `<span class="k">${t("Gültige Scanwerte für diesen Auftrag", "Valid scan values for this contract")}</span>` +
+    jobOres.map((o) => {
+      const kmax = JOB_KMAX[o.type] || 6;
+      const ks = Array.from({ length: kmax }, (_, i) => i + 1).map((k) =>
+        `<span class="${now && Math.abs(now - k * o.sig) <= now * 0.002 ? "hit" : ""}"><i>${k}×</i>${de(k * o.sig, 0)}</span>`).join("");
+      const where = resData ? (here.has(o.label) ? t(` · kommt hier vor (${resData.location})`, ` · found here (${resData.location})`)
+                                                 : t(` · nicht an diesem Ort (${resData.location})`, ` · not at this place (${resData.location})`)) : "";
+      return `<div><div class="ore-h"><b>${esc(o.label)}</b><small><span>${esc(MINING[o.type] || o.type)}</span>${o.tier ? ` · <span>${esc(TIER[o.tier] || o.tier)}</span>` : ""}</small></div>
+        <div class="ore-ks">${ks}</div><div class="ore-note">${t("Radar-Signatur", "radar signature")} ${de(o.sig, 0)} ${t("je Stein", "per rock")}${esc(where)}</div></div>`;
+    }).join("") + `<div class="ore-note">${t("Die Zahl beim Radar-Ping ist die Signatur des Erzes mal der Anzahl der Steine. Steht dort einer dieser Werte, kann es das gesuchte Erz sein – sicher ist es erst nach dem Scan (Zusammensetzung).",
+      "The number at a radar ping is the ore's signature times the number of rocks. If it shows one of these values it can be the ore you need – you only know for sure after the scan (composition).")}</div>`);
 }
 function renderSig() {
   const out = $("#sig-out");
   const raw = $("#sig-input").value;
   const v = Number(raw.replace(/[^0-9]/g, ""));
   const known = !!(sigTable || resData);
+  renderJobOres();
   const place = sigPlace === "space" ? t("Im All: Hand- und ROC-Vorkommen sind ausgeblendet.", "In space: hand and ROC deposits are left out.")
     : sigPlace === "surface" ? t("Auf Planet/Mond: alle Vorkommen.", "On a planet/moon: all deposits.") : "";
   const where = resData ? t(`Erze an diesem Ort (${resData.location}) stehen oben.`, `Ores found here (${resData.location}) are listed first.`)
@@ -1766,7 +1835,8 @@ function renderSig() {
   if (!raw.trim()) {
     writeHTML(out, `<div class="sig-note">${known ? t("Zahl eingeben, die beim Radar-Ping an einem Vorkommen steht – das Dashboard sagt, welches Erz und wie viele Steine es sein können. Die Signatur eines Erzes ist überall gleich; der Ort entscheidet nur, welche Erze vorkommen.",
       "Enter the number the radar ping shows at a deposit – the dashboard tells you which ore and how many rocks it can be. An ore's signature is the same everywhere; the place only decides which ores occur.") + " " + where + (place ? " " + place : "")
-      : t("Signaturtabelle wird geladen …", "Loading signature table …")}</div>`);
+      : t("Signaturtabelle wird geladen …", "Loading signature table …")}</div>` +
+      jobOres.map((o) => `<div class="sig-note"><b>${t("Auftrag", "Contract")}: ${esc(o.label)}</b> – ${Array.from({ length: JOB_KMAX[o.type] || 6 }, (_, i) => de((i + 1) * o.sig, 0)).join(" · ")}</div>`).join(""));
     return;
   }
   if (!known) { writeHTML(out, `<div class="sig-note">${t("Signaturtabelle nicht verfügbar.", "Signature table not available.")}</div>`); return; }
@@ -1778,7 +1848,7 @@ function renderSig() {
     const items = m.items.sort((a, b) => b.local - a.local || (b.chance || 0) - (a.chance || 0));
     const names = items.map((it) => resData && !it.local
         ? `<span class="sig-away" title="${t("kommt an diesem Ort nicht vor", "does not occur here")}">${esc(it.name)}</span>`
-        : `<b>${esc(it.name)}</b>${it.chance ? ` ${de(it.chance, it.chance < 10 ? 1 : 0)} %` : ""}`).join(", ");
+        : `<b>${esc(it.name)}</b>${it.chance ? ` ${de(it.chance, it.chance < 10 ? 1 : 0)} %` : ""}${isJobOre(it.name) ? `<span class="sig-job" title="${t("Erz aus deinem Auftrag", "ore from your contract")}">${t("Auftrag", "contract")}</span>` : ""}`).join(", ");
     const type = MINING[items[0].type] || items[0].type;
     const dev = exact.length ? "" : ` · ${t("Abweichung", "deviation")} ${de(m.dev * 100, 1)} %`;
     const away = resData && !m.local ? ` · ${t("nicht an diesem Ort", "not at this place")}` : "";
@@ -1832,6 +1902,9 @@ function ocrShow(st) {
 }
 // ---- the rock from the SCAN RESULTS panel: mass, resistance, instability, what it is made of
 let rockKey = "";
+// the scan panel says "QUANTANIUM (RAW)", the wiki "Quantainium"
+const sameOre = (label, name) => { const n = (name || "").toLowerCase().replace(/\(.*?\)/g, "").trim();
+  return n === label.toLowerCase() || ORE_ALIAS[n] === label; };
 function rockShow(k) {
   const el = $("#rock");
   if (!k || !$("#sig-auto").checked) { el.hidden = true; return; }
@@ -1841,7 +1914,7 @@ function rockShow(k) {
   const ageTxt = k.live ? t("● im Scan", "● in scan") : age < 90 ? t(`vor ${age} s`, `${age} s ago`) : t(`vor ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`);
   const side = k.side > 0 ? "up" : k.side < 0 ? "down" : "";
   const sideTxt = k.side > 0 ? t("Laser erhöht ihn", "laser raises it") : k.side < 0 ? t("Laser senkt ihn", "laser lowers it") : "";
-  const comp = (k.comp || []).map((c) => `<li><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %</span>` +
+  const comp = (k.comp || []).map((c) => `<li class="${jobOres.some((o) => sameOre(o.label, c.name)) ? "job" : ""}"><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %</span>` +
     `<div class="rock-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div></li>`).join("");
   el.innerHTML = `<div class="rock-head"><b>${esc(k.name || t("Gestein", "Rock"))}</b><span class="rock-age${k.live ? " live" : ""}">${ageTxt}</span></div>
     <div class="stats">

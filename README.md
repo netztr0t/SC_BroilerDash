@@ -156,6 +156,14 @@ welches Erz in welcher Anzahl dahintersteckt, z. B. *7770 = 2× Agricium*.
 - Erze des aktuellen Orts stehen oben, die übrigen sind durchgestrichen („nicht an diesem Ort“).
 - Im All fallen Hand- und ROC-Vorkommen weg.
 
+**Scanwerte zum Auftrag.** Nennt ein Mining-Auftrag ein Erz (im Titel, in den Zielen oder in der Wiki-Beschreibung),
+zeigt die Auftragskarte die **gültigen Scanwerte** dafür: die Signatur des Erzes mal 1, 2, 3 … Steine, z. B. für
+Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort vorkommt.
+- Passt die gerade eingegebene oder gelesene RS-Zahl, ist der Wert markiert, und im Signatur-Rechner steht das Erz
+  mit dem Zeichen **Auftrag** ganz oben.
+- Im Scan-Ergebnis ist das gesuchte Erz in der Zusammensetzung hervorgehoben.
+- Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
+
 **Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von
 Windows vom Bildschirm:
 
