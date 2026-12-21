@@ -180,9 +180,15 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
 - Passt die gerade eingegebene oder gelesene RS-Zahl, ist der Wert markiert, und im Signatur-Rechner steht das Erz
   mit dem Zeichen **Auftrag** ganz oben.
 - Im Scan-Ergebnis ist das gesuchte Erz in der Zusammensetzung hervorgehoben.
-- Nennt der Auftrag den Wert selbst, z. B. „Mine Iron (RS 4270)“, gilt genau dieser.
-- Passt ein gelesener oder eingegebener Wert zum Auftrag, **blinkt es grün**: Abbau-Kachel, Trefferzeile und Scanwerte im
-  Auftrag, dazu „✓ Passt zum Auftrag: 2× Iron“.
+- Nennt der Auftrag den Wert selbst, z. B. „Mine Iron (RS 4270)“, gilt genau dieser. Das Spiel meldet immer nur das
+  aktuelle Ziel; das Dashboard merkt sich jedes Ziel mit RS-Wert (12 Stunden je Auftrag). So bleiben z. B. Iron und
+  Aluminium beide in der Liste, auch wenn das Spiel gerade nur eins davon zeigt.
+- Passt ein gelesener oder eingegebener Wert zum Auftrag, **blinkt es grün**: die Zeile des Erzes mit seinem Zielwert
+  in der Auftragskarte, das aktuelle Ziel, die Abbau-Kachel und die Trefferzeile, dazu „✓ Passt zum Auftrag: 2× Iron“.
+- **Ton** (Häkchen neben Auto-Lesen, anfangs an): ein kurzer Ping bei jedem neu gelesenen Scanwert, eine laute
+  Tonfolge, wenn er zum Auftrag passt. Browser spielen Töne erst nach dem ersten Klick auf die Seite.
+- Auto-Lesen bevorzugt Werte, die zum Auftrag passen: Stehen mehrere Zahlen im Bild, wird zuerst die passende gelesen,
+  und ein passender Wert wird nicht von einem neueren unpassenden verdrängt.
 - Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
 
 **Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von

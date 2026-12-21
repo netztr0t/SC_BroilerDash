@@ -1076,8 +1076,10 @@ class ScanReader:
     def __init__(self) -> None:
         self.on_until = 0.0          # switched on by the page, renewed by its heartbeat
         self.seat = False
+        self.job: tuple[int, ...] = ()  # signatures of the ores the contract asks for; their values are read first
         self.why = "aus"
         self.last: dict | None = None
+        self.recent: list[dict] = []  # the last confirmed reads, newest first (shown in /scan-ocr for diagnosis)
         self.rock: dict | None = None  # the SCAN RESULTS panel, read the same twice running
         self.rock_why = ""             # why the last look at the panel gave nothing
         self._engine = None
@@ -1105,10 +1107,12 @@ class ScanReader:
             self._error = f"Windows-Texterkennung nicht verfügbar ({err.__class__.__name__})"
         return self._engine is not None
 
-    def set(self, on: bool, seat: bool) -> dict:
+    def set(self, on: bool, seat: bool, job=None) -> dict:
         with self._lock:
             self.on_until = time.time() + 12 if on else 0
             self.seat = seat
+            if isinstance(job, list):
+                self.job = tuple(int(j) for j in job[:8] if isinstance(j, (int, float)) and 500 <= j <= 100000)
             if on and self.available() and not (self._thread and self._thread.is_alive()):
                 self._thread = threading.Thread(target=self._run, daemon=True)
                 self._thread.start()
@@ -1116,7 +1120,7 @@ class ScanReader:
 
     def status(self) -> dict:
         return {"available": self.available(), "error": self._error, "on": time.time() < self.on_until,
-                "why": self.why, "last": self.last, "rock": self.rock, "rock_why": self.rock_why}
+                "why": self.why, "last": self.last, "recent": self.recent, "rock": self.rock, "rock_why": self.rock_why}
 
     # ------------------------------------------------------------ reading
     @staticmethod
@@ -1243,8 +1247,9 @@ class ScanReader:
             cx, cy = (ox + x + w / 2) / W, (oy + y + h / 2) / H  # middle of the number, in the window
             if skip and skip[0] <= cx <= skip[2] and skip[1] <= cy <= skip[3]:
                 continue
-            cands.append(((cx - .5) ** 2 + (cy - .4) ** 2, (cx, cy), (x, y, w, h)))  # nearest the crosshair first
-        for _, spot, wbox in sorted(cands)[:3]:
+            # a value that fits the contract first, then nearest the crosshair
+            cands.append((not self._fits_job(value), (cx - .5) ** 2 + (cy - .4) ** 2, (cx, cy), (x, y, w, h)))
+        for *_, spot, wbox in sorted(cands)[:3]:
             value = self._vote(img, H, wbox)
             if value is not None:
                 return value, spot
@@ -1431,6 +1436,13 @@ class ScanReader:
         finally:
             del img
 
+    def _fits_job(self, value: int) -> bool:
+        for sig in self.job:
+            k = round(value / sig)
+            if 1 <= k <= 60 and abs(value - k * sig) <= value * 0.002:
+                return True
+        return False
+
     @staticmethod
     def _fits(value: int) -> bool:
         """Whether some ore (or salvage) signature makes this number: n rocks x signature."""
@@ -1485,6 +1497,7 @@ class ScanReader:
                             candidate = value
                             if seen == 2:  # the same twice running
                                 self.last = {"value": value, "at": time.time()}
+                                self.recent = [self.last, *self.recent][:12]
                             time.sleep(0.3 if seen >= 2 else 0.06)
                             continue
                         misses += 1
@@ -1593,7 +1606,7 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                     body = json.loads(self.rfile.read(length) or b"{}")
                 except ValueError:
                     body = {}
-                self._json(SCAN_READER.set(bool(body.get("on")), bool(body.get("seat"))))
+                self._json(SCAN_READER.set(bool(body.get("on")), bool(body.get("seat")), body.get("job")))
                 return
             if self.path != "/passphrase":
                 self.send_error(HTTPStatus.NOT_FOUND)

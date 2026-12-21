@@ -100,7 +100,7 @@ Die Seite hat drei feste Spalten (`<div class="col">` in `main`): `local` (Vor O
 | `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
 | `GET /actions` | vom Spiel gemeldete Aktionen |
 | `POST /action` | Aktion auslösen (nur Aktionen aus `ALLOWED_ACTIONS`) |
-| `GET/POST /scan-ocr` | Status bzw. Ein/Aus des Auto-Lesens (`{on, seat}`, POST nur von localhost) |
+| `GET/POST /scan-ocr` | Status bzw. Ein/Aus des Auto-Lesens (`{on, seat, job}`, POST nur von localhost; `job` = Signaturen der Auftragserze, die zuerst gelesen werden). Der Status enthält `last` und `recent` (die letzten 12 Werte) |
 
 ## Auto-Lesen (Texterkennung)
 
