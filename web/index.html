@@ -1709,7 +1709,12 @@ function contractEntries() {
   const liveLog = live ? logContracts.find((c) => c.state === "active" && isLive(c)) : null;
   if (live) list.push({ key: "live", kind: "live", title: live.title, log: liveLog });
   for (const c of logContracts) if (c !== liveLog && c.state === "active") list.push({ key: `log:${c.id}`, kind: "held", title: c.title, log: c });
-  for (const c of logContracts) if (c.state !== "active") list.push({ key: `log:${c.id}`, kind: "ended", title: c.title, log: c });
+  // finished contracts are not shown; a saved contract that was tracked while one of them ran is that
+  // same contract, so it goes too (and is dropped from the saved list)
+  const ended = logContracts.filter((c) => c.state !== "active");
+  const logTime = (ts) => Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(ts || "") ? ts : `${ts}Z`); // Game.log times are UTC
+  const finished = (m) => ended.some((c) => normTitle(c.title) === normTitle(m.title) && m.seen >= logTime(c.accepted));
+  if (missions.some(finished)) { missions = missions.filter((m) => !finished(m)); saveMissions(); }
   for (const m of missions) {
     const t = normTitle(m.title);
     if (list.some((e) => normTitle(e.title) === t)) continue;
@@ -2742,7 +2747,7 @@ function render(f) {
 
   // --- contract
   const c = st?.tracked_contract?.details;
-  if (c) rememberMission(c);
+  if (c && !staleLive(c)) rememberMission(c);
   liveContract = c || null;
   renderContract();
 

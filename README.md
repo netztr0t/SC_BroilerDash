@@ -143,10 +143,10 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
   Star Citizen Wiki, wenn es den Auftrag kennt.
 - Die API liefert nur den verfolgten Auftrag. **Alle anderen angenommenen Aufträge** der laufenden Sitzung liest das
   Dashboard aus der `Game.log` des Spiels: Titel, Belohnungs-Tags (`[BP]` = möglicher Bauplan, XP), alle Ziele mit
-  Häkchen und ob der Auftrag abgeschlossen oder abgebrochen wurde.
-- Das Spiel meldet einen Auftrag nach dem Abschluss noch eine Weile als „verfolgt“. Steht in der `Game.log`, dass er
-  fertig ist, gilt das: Er erscheint als **abgeschlossen** (bzw. abgebrochen, beendet), und seine Erze zählen nicht mehr
-  für den Signatur-Abgleich.
+  Häkchen.
+- **Abgeschlossene, abgebrochene oder beendete Aufträge verschwinden** aus dem Dashboard, sobald die `Game.log` das
+  meldet – auch wenn das Spiel sie noch eine Weile als „verfolgt“ sendet. Ihre Erze zählen dann nicht mehr für den
+  Signatur-Abgleich.
 - Mit **‹ ›** oder den Schnellwahl-Knöpfen blätterst du durch die Aufträge. Frühere Aufträge bleiben im Browser
   gespeichert; mit ✕ entfernst du sie.
 - Aktiv setzen geht nur im Spiel: *mobiGlas → Verträge → Auftrag wählen → Verfolgen*.
