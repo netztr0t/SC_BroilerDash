@@ -52,21 +52,49 @@
   /* the ship's switches: a fixed rail on the right, always in the same order */
   .stage { display: flex; align-items: flex-start; }
   .stage > main { flex: 1 1 auto; min-width: 0; }
-  .rail { position: sticky; top: 0; flex: 0 0 98px; box-sizing: border-box; max-height: 100vh; overflow-y: auto;
+  .rail { position: sticky; top: 0; flex: 0 0 106px; box-sizing: border-box; max-height: 100vh; overflow-y: auto;
           display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 14px 0; }
-  .rail:not(:has(> .pw:not([hidden]))) { display: none; }
-  .rail .pw { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px 4px 10px; }
+  .rail .pw.na { opacity: .38; cursor: default; }
+  .rail-pin { align-self: flex-end; display: flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px;
+              color: var(--ink-2); cursor: pointer; }
+  .rail-pin .ico { width: 16px; height: 16px; transform: rotate(35deg); transition: transform .15s; }
+  .rail-pin:hover { color: var(--ink); border-color: var(--border); }
+  .rail.pinned .rail-pin { color: var(--accent); }
+  .rail.pinned .rail-pin .ico { transform: none; }
+  /* not pinned and no ship: only the pin is left */
+  .rail:not(.pinned).idle { flex-basis: 44px; }
+  .rail:not(.pinned).idle > .pw { display: none; }
+  .rail:not(.pinned).idle .rail-pin { align-self: center; }
+  .rail .pw.na:hover { border-color: rgba(255, 255, 255, .13); background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%); }
+  /* real square keys: bevel, shadow underneath, a status lamp in the corner */
+  .rail .pw { position: relative; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px;
+              aspect-ratio: 1; padding: 6px 3px; flex: 0 0 auto; clip-path: none; border-radius: 7px; color: var(--ink-2);
+              background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%);
+              border: 1px solid rgba(255, 255, 255, .13); border-bottom-color: rgba(0, 0, 0, .6);
+              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55);
+              transition: transform .06s, box-shadow .06s, background .15s; }
+  .rail .pw::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%;
+                     background: #3a3f4a; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .6); }
+  .rail .pw:hover { border-color: rgba(var(--acc-rgb), .6); background: linear-gradient(180deg, #313744 0%, #1e232c 55%, #14171e 100%); }
+  .rail .pw:active:not(:disabled), .rail .pw.pending { transform: translateY(2px);
+              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 2px 6px rgba(0, 0, 0, .5), 0 1px 0 #06070a, 0 2px 4px rgba(0, 0, 0, .5); }
+  .rail .pw.on { color: var(--accent); border-color: rgba(var(--acc-rgb), .75);
+                 background: linear-gradient(180deg, rgba(var(--acc-rgb), .30) 0%, rgba(var(--acc-rgb), .12) 55%, rgba(var(--acc-rgb), .05) 100%), #14171d;
+                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55),
+                             0 0 16px rgba(var(--acc-rgb), .28); }
+  .rail .pw.on::after { background: var(--accent); box-shadow: 0 0 4px var(--accent), 0 0 10px var(--accent-glow); }
+  .rail .pw.on b { color: #fff; }
   .rail .pw > span { min-width: 0; }
-  .rail .pw .ico { width: 34px; height: 34px; flex: 0 0 34px; }
+  .rail .pw .ico { width: 32px; height: 32px; flex: 0 0 32px; }
   .rail .pw b { font-size: 11px; letter-spacing: .06em; }
-  .rail .pw .st { font-size: 9.5px; letter-spacing: .06em; margin-top: 3px; }
+  .rail .pw .st { font-size: 9px; letter-spacing: .04em; margin-top: 2px; }
   .rail .pw.on .st::before, .rail .pw.off .st::before { content: none; }
   .rail .pw.off .ico { opacity: .7; }
   @media (max-width: 640px) {
     .stage { flex-direction: column; align-items: stretch; }
     .rail { order: 2; position: sticky; top: auto; bottom: 0; flex: none; flex-direction: row; max-height: none; overflow-x: auto;
             padding: 8px; background: var(--surface); backdrop-filter: blur(8px); border-top: 1px solid var(--border); z-index: 6; }
-    .rail .pw { flex: 1 0 74px; padding: 8px 4px; }
+    .rail .pw { flex: 1 0 72px; padding: 6px 3px; }
     .rail .pw .ico { width: 26px; height: 26px; flex-basis: 26px; }
   }
   /* pages: on foot, and four flight pages; each with its own tiles */
@@ -829,6 +857,8 @@
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M5 3.5h14M12 3.5v8l-3.5 4"/><circle cx="8" cy="18" r="3"/><circle cx="8" cy="18" r=".8"/></symbol>
   <symbol id="i-vtol" viewBox="0 0 24 24"><path d="M12 6v12M8.5 9.5 12 6l3.5 3.5M8.5 14.5 12 18l3.5-3.5"/><path d="M3.5 3h17M3.5 21h17"/></symbol>
   <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21.5V2.5h12v19"/><path d="M3.5 21.5h17"/><path d="M12 2.5v19"/><path d="M9.5 12h0.01M14.5 12h0.01"/></symbol>
+  <symbol id="i-nv" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v1.5M4.5 4.5l1 1M19.5 4.5l-1 1"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6l-3.5 4h11L14 9.5v-6"/><path d="M12 13.5V21"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
   <symbol id="i-atc" viewBox="0 0 24 24"><path d="M9.5 21.5 10.5 11h3l1 10.5M6 21.5h12"/><path d="M7 11h10l-1.5-4h-7z"/><path d="M12 7V4"/><path d="M8 3.8a6 6 0 0 0-2.2 2.4M16 3.8a6 6 0 0 1 2.2 2.4"/></symbol>
   <symbol id="i-health" viewBox="0 0 24 24"><path d="M9 3.5h6V9h5.5v6H15v5.5H9V15H3.5V9H9z"/></symbol>
@@ -1146,7 +1176,7 @@
   </section>
   </div>
 </main>
-<aside class="rail" id="rail" aria-label="Schiffsfunktionen"></aside>
+<aside class="rail" id="rail" aria-label="Schiffsfunktionen"><button type="button" class="rail-pin" id="rail-pin" title="Leiste anpinnen: immer sichtbar"><svg class="ico"><use href="#i-pin"/></svg></button></aside>
 </div>
 
 <footer>
@@ -1297,7 +1327,7 @@ const EXACT = {
   "Seite passend zur Situation wählen": "Pick the page that fits the situation", "Seiten": "Pages", "Schiffsfunktionen": "Ship functions",
   "Kacheln an der Titelleiste ziehen, um sie zu verschieben. Jede Seite wird in diesem Browser gespeichert – PC und jedes Tablet haben ihre eigene Anordnung.":
   "Drag tiles by their title bar to move them. Each page is saved in this browser – the PC and every tablet keep their own layout.",
-  "Kacheln": "Tiles", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance",
+  "Kacheln": "Tiles", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance", "Restlicht": "Light amp", "Restlichtverstärkung (Light Amplification)": "Light amplification", "kein Schiff": "no ship", "keine Daten": "no data", "n. v.": "n/a",
   "Lande-/Startfreigabe bei ATC anfragen": "Request landing/takeoff clearance from ATC",
   // power budget & loadout
   "Kraftwerk-Leistung": "Power plant output", "⚠ Überlast": "⚠ overload", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
@@ -1640,7 +1670,17 @@ function detectMode(f) {
     if (vt === "GROUND" || vt === "GRAVLEV" || vt === "BOAT") return "vehicle";
     return vs.quantum_travel || vs.master_mode ? "flight" : "vehicle";
   }
+  // some vehicles (e.g. the Greycat UTV) send no vehicle data at all: the driver's seat still tells
+  if (seatVehicle(f)) return "vehicle";
   return f.actor ? "foot" : "idle";
+}
+// driver of a vehicle the game sends no data for: the name comes from the seat ("GRIN_UTV_Seat_Driver_…" → "GRIN UTV")
+function seatVehicle(f) {
+  const st = f.actor?.state;
+  if (f.vehicle?.state || enumName(st?.locomotion, "ACTOR_LOCOMOTION_STATE_") !== "SEATED") return "";
+  if (enumName(st?.crew_role, "ACTOR_CREW_ROLE_") !== "PILOT") return "";
+  const m = /^(.+?)_Seat/i.exec(st?.seat_name || "");
+  return m ? m[1].replace(/_/g, " ") : t("Fahrzeug", "Vehicle");
 }
 const MODE_TEXT = { foot: "Zu Fuß", flight: "Im Flug", vehicle: "Im Fahrzeug", idle: "Menü" };
 // what the player is doing right now decides the third column: the seat's operator mode
@@ -2723,6 +2763,9 @@ const CONTROLS = [
   { id: "weapons", big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
   { id: "ready", icon: "i-ready", label: "Flugbereit", once: "v_flightready" },
   { id: "lights", rail: true, icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
+  { id: "nv", rail: true, icon: "i-nv", label: "Restlicht", title: "Restlichtverstärkung (Light Amplification)",
+    state: (vs) => (vs?.flight?.settings ? !!vs.flight.settings.flight_light_amplification : undefined),
+    on: "v_light_amplification_on", off: "v_light_amplification_off" },
   { id: "gear", rail: true, icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
   { id: "vtol", rail: true, icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
   { id: "doors", rail: true, icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
@@ -2782,16 +2825,16 @@ const pwEls = {};
 for (const c of CONTROLS) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = c.rail ? "pw rb off" : `pw ${c.big ? "" : "small"} ${c.wide ? "wide" : ""} off`;
+  b.className = c.rail ? "pw rb na" : `pw ${c.big ? "" : "small"} ${c.wide ? "wide" : ""} off`;
   if (c.title) b.title = c.title;
   b.innerHTML = `${c.icon ? `<svg class="ico"><use href="#${c.icon}"/></svg>` : ""}<span><b>${esc(c.label)}</b><span class="st">—</span></span>`;
-  b.hidden = true;
+  b.hidden = !c.rail;
   b.addEventListener("click", () => pressControl(c));
   (c.box ? $(c.box) : c.rail ? $("#rail") : c.big ? $("#pw-grid") : $("#pw-row")).appendChild(b);
   pwEls[c.id] = b;
 }
 // the rail always in the same order, top to bottom
-for (const id of ["atc", "power", "engines", "gear", "vtol", "lights", "doors"]) $("#rail").appendChild(pwEls[id]);
+for (const id of ["atc", "power", "engines", "gear", "vtol", "lights", "nv", "doors"]) $("#rail").appendChild(pwEls[id]);
 // mining module names per ship class (the game does not report them), shown on the module buttons
 const modKey = () => `sc-mine-mods:${lastVehicle?.class_name || lastVehicle?.name || ""}`;
 const modNames = () => { try { return JSON.parse(localStorage.getItem(modKey())) || []; } catch { return []; } };
@@ -2845,8 +2888,21 @@ function renderPower(vs) {
     const b = pwEls[c.id];
     const st = c.once ? undefined : c.state(vs);
     const offered = available ? (c.once ? available.has(c.once) : available.has(c.on) && available.has(c.off)) : true;
-    b.hidden = !vs || !offered || (!c.once && st === undefined);
-    if (b.hidden) continue;
+    const usable = !!vs && offered && (c.once || st !== undefined);
+    if (c.rail) {
+      // the rail stays in place: what can't be used right now is greyed out
+      b.disabled = !usable;
+      if (!usable) {
+        const cls = "pw rb na", word = !vs ? (mode === "vehicle" ? "keine Daten" : "kein Schiff") : "n. v.";
+        if (b.className !== cls) b.className = cls;
+        const stEl = b.querySelector(".st");
+        if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
+        continue;
+      }
+    } else {
+      b.hidden = !usable;
+      if (b.hidden) continue;
+    }
     // pending ends when the state flipped or after 3 s
     if (b.classList.contains("pending") && !c.once &&
         (String(st) !== b.dataset.from || Date.now() - Number(b.dataset.since) > 3000)) b.classList.remove("pending");
@@ -2862,8 +2918,23 @@ function renderPower(vs) {
     if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
     if (bEl._src !== name) { bEl._src = name; bEl.textContent = name; }
   }
+  $("#rail").classList.toggle("idle", !vs);
   renderMods();
 }
+// pinned (default): the rail is always there; unpinned it folds away while you are not in a ship. Per device.
+const RAIL_PIN_KEY = "sc-rail-pin";
+function applyRailPin() {
+  const on = localStorage.getItem(RAIL_PIN_KEY) !== "0";
+  $("#rail").classList.toggle("pinned", on);
+  $("#rail-pin").title = on ? t("Angepinnt: immer sichtbar – klicken zum Lösen", "Pinned: always visible – click to unpin")
+                            : t("Nicht angepinnt: nur im Schiff – klicken zum Anpinnen", "Not pinned: only in a ship – click to pin");
+  $("#rail-pin").setAttribute("aria-pressed", String(on));
+}
+$("#rail-pin").addEventListener("click", () => {
+  localStorage.setItem(RAIL_PIN_KEY, $("#rail").classList.contains("pinned") ? "0" : "1");
+  applyRailPin();
+});
+applyRailPin();
 loadActions();
 setInterval(loadActions, 60_000);
 
@@ -2928,6 +2999,7 @@ function render(f) {
   let badge = MODE_TEXT[mode];
   if (mode === "foot" && loco === "EVA") badge = "EVA";
   else if (mode === "foot" && loco === "SEATED") badge = "Mitfahrer";
+  else if (mode === "vehicle" && !f.vehicle?.state) badge += ` · ${seatVehicle(f)}`;
   else if (mode === "flight" && f.vehicle?.state?.flight?.state?.is_landed) badge = "Gelandet";
   else if (mode === "flight" && enumName(f.vehicle?.state?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_") === "TRAVELING") badge = "Quantum-Sprung";
   const sx = detectSitu(f);

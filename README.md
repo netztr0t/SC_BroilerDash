@@ -131,10 +131,12 @@ ein- oder aussteigst oder auf **Automatisch** klickst. Die Kachel der aktuellen 
 z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen werden breiter. In schmalen Fenstern rutscht
 *Situation* unter die anderen Spalten.
 
-**Schalterleiste:** In Schiff und Fahrzeug stehen rechts am Rand, von oben nach unten, **ATC** (Lande-/Startfreigabe),
-**Energie**, **Triebwerke**, **Fahrwerk**, **VTOL**, **Licht** und **Türen** – mit großem Symbol und dem Zustand
-darunter. Die Leiste bleibt beim Scrollen stehen und gilt für alle Seiten. Was das Schiff nicht hat (z. B. VTOL),
-fehlt. Auf dem Handy liegt die Leiste unten am Bildschirm.
+**Schalterleiste:** Rechts am Rand stehen immer, von oben nach unten, **ATC** (Lande-/Startfreigabe), **Energie**,
+**Triebwerke**, **Fahrwerk**, **VTOL**, **Licht**, **Restlicht** (Light Amplification) und **Türen** – mit großem Symbol und dem Zustand darunter. Die
+Leiste bleibt beim Scrollen stehen und gilt für alle Seiten. Ohne Schiff („kein Schiff“) oder wenn das Schiff etwas
+nicht hat („n. v.“, z. B. VTOL), ist der Schalter ausgegraut. Mit der **Pinnadel** oben an der Leiste legst du fest, ob sie immer da ist (angepinnt, Standard) oder sich außerhalb
+eines Schiffs zu einem schmalen Streifen mit nur der Nadel zusammenklappt. Das gilt je Gerät. Auf dem Handy liegt die
+Leiste unten am Bildschirm.
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten
@@ -146,7 +148,7 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
 | Ansicht | Wann | Was zu sehen ist |
 |---|---|---|
 | **Flug** | an der Steuerung eines Raumschiffs | alle drei Spalten, Schalterleiste |
-| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | wie Flug, ohne Quantum |
+| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot; auch am Steuer von Fahrzeugen, für die das Spiel keine Daten sendet (z. B. Greycat UTV) | wie Flug, ohne Quantum |
 | **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vor Ort; Abbau, wenn es hier Handabbau gibt; Waffen, wenn vorhanden |
 | **Menü** | Hauptmenü, Laden | Auftrag, Ereignisse |
 
@@ -160,7 +162,8 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
   Dashboard aus der `Game.log` des Spiels: Titel, Belohnungs-Tags (`[BP]` = möglicher Bauplan, XP), alle Ziele mit
   Häkchen.
 - **Abgeschlossene, abgebrochene oder beendete Aufträge verschwinden** aus dem Dashboard, sobald die `Game.log` das
-  meldet – auch wenn das Spiel sie noch eine Weile als „verfolgt“ sendet. Ihre Erze zählen dann nicht mehr für den
+  meldet – auch wenn das Spiel sie noch eine Weile als „verfolgt“ sendet, und auch nach einem Neustart des Spiels
+  (das Dashboard liest dafür die gesicherten Logs der letzten 24 Stunden mit). Ihre Erze zählen dann nicht mehr für den
   Signatur-Abgleich.
 - Mit **‹ ›** oder den Schnellwahl-Knöpfen blätterst du durch die Aufträge. Frühere Aufträge bleiben im Browser
   gespeichert; mit ✕ entfernst du sie.

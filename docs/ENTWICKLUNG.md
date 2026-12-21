@@ -107,7 +107,7 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /events` | SSE-Stream mit den Telemetrie-Frames als JSON |
 | `GET /mission?…` | Missionsbeschreibung aus der Wiki API |
 | `GET /resources?…` | Rohstoffe eines Orts |
-| `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log` |
+| `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log`; dazu die in den letzten 24 h beendeten aus `logbackups/` (offene von dort nicht) |
 | `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |
 | `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
 | `GET /actions` | vom Spiel gemeldete Aktionen |

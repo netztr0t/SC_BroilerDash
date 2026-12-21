@@ -645,7 +645,7 @@ ALLOWED_ACTIONS = {
     "v_power_set_thrusters_on", "v_power_set_thrusters_off",
     "v_power_set_shields_on", "v_power_set_shields_off",
     "v_power_set_weapons_on", "v_power_set_weapons_off",
-    "v_flightready", "v_lights_on", "v_lights_off",
+    "v_flightready", "v_lights_on", "v_lights_off", "v_light_amplification_on", "v_light_amplification_off",
     "v_deploy_landing_system", "v_retract_landing_system",
     "v_open_all_doors", "v_close_all_doors", "v_lock_all_doors", "v_unlock_all_doors",
     "v_vtol_on", "v_vtol_off",
@@ -900,6 +900,27 @@ class GameLog:
         self.session_start: str | None = None
         self._pending = ""  # a notification whose text runs over several lines
 
+    def _read_backups(self, path: Path) -> None:
+        """Contracts that ended in the game sessions of the last 24 h (logbackups), so a contract finished
+        before a restart of the game is not shown again. Contracts still open there are left out: whether
+        they still run is not known."""
+        try:
+            logs = sorted((p for p in (path.parent / "logbackups").glob("*.log")
+                           if time.time() - p.stat().st_mtime < 86400), key=lambda p: p.stat().st_mtime)[-3:]
+        except OSError:
+            return
+        for log in logs:
+            try:
+                with open(log, "rb") as fh:
+                    data = fh.read(64 * 1024 * 1024)
+            except OSError:
+                continue
+            self._pending = ""
+            for line in data.decode("utf-8", "replace").splitlines():
+                self._line(line)
+        self.missions = {k: m for k, m in self.missions.items() if m["state"] != "active"}
+        self.session_start, self._pending = None, ""
+
     @staticmethod
     def candidates() -> list[Path]:
         roots = []
@@ -1026,6 +1047,7 @@ class GameLog:
                     with self._lock:
                         self.path, ident, pos = path, st.st_ctime, 0
                         self._reset()
+                        self._read_backups(path)
                 if st.st_size > pos:
                     with open(path, "rb") as fh:
                         fh.seek(pos)
