@@ -202,8 +202,20 @@
   @keyframes sh-hit { 0%, 20% { color: #fff; } }
   .sh-v { fill: var(--ink); font-size: 9.5px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
   .sh-ship { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-linejoin: round; }
-  .sh-total { fill: #fff; font-size: 14px; font-weight: 300; text-anchor: middle; font-variant-numeric: tabular-nums; }
-  .sh-cap { fill: var(--ink-2); font-size: 6.5px; letter-spacing: .14em; text-transform: uppercase; text-anchor: middle; }
+  .sh-total { fill: #fff; font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; filter: drop-shadow(0 0 8px var(--accent-glow)); }
+  .sh-unit { fill: var(--accent); font-size: 14px; letter-spacing: .1em; }
+  .sh-cap { fill: var(--ink-2); font-size: 7px; letter-spacing: .14em; text-transform: uppercase; text-anchor: middle; }
+  /* hull, fuel, boost: name, bar and value on one line; the bars share columns, so they line up */
+  #card-flight .int-meters { display: grid; grid-template-columns: auto 1fr auto; grid-auto-flow: dense; gap: 12px 8px; align-items: center; }
+  #card-flight .int-meters .meter, #card-flight .int-meters .meter .row { display: contents; }
+  #card-flight .int-meters .meter[hidden] { display: none; }
+  #card-flight .int-meters .lbl { grid-column: 1; white-space: nowrap; font-size: 10.5px; }
+  #card-flight .int-meters .track { grid-column: 2; }
+  #card-flight .int-meters .val { grid-column: 3; text-align: right; white-space: nowrap; }
+  #card-flight .int-meters .flag { display: none; }
+  #card-flight .int-meters .meter[data-s="warning"] .val { color: var(--warning); }
+  #card-flight .int-meters .meter[data-s="serious"] .val { color: var(--serious); }
+  #card-flight .int-meters .meter[data-s="critical"] .val { color: var(--critical); }
   #card-flight .flight-int .meter { margin: 0 0 7px; }
   #card-flight .flight-int .meter:last-child { margin-bottom: 0; }
   #card-flight .flight-int .meter .lbl { font-size: 11px; }
@@ -1107,15 +1119,15 @@
           <ellipse cx="100" cy="56" rx="62" ry="32" fill="url(#sh-core)"/>
           <ellipse class="sh-ring" cx="100" cy="56" rx="50" ry="25"/>
           <g id="sh-arcs"></g>
-          <svg class="sh-ship" x="90" y="30" width="20" height="20"><use href="#i-ship"/></svg>
-          <text class="sh-total" id="sh-total" x="100" y="66">—</text>
-          <text class="sh-cap" x="100" y="75" data-k="shield-total-k">Schilde</text>
+          <svg class="sh-ship" id="sh-ship" x="56" y="43" width="22" height="22"><use href="#i-ship"/></svg>
+          <text class="sh-total" id="sh-total" x="82" y="67"><tspan id="sh-num">—</tspan><tspan class="sh-unit" id="sh-unit" dx="3">%</tspan></text>
+          <text class="sh-cap" x="100" y="80" data-k="shield-total-k">Schilde</text>
         </svg>
       </div>
       <div class="int-meters">
       <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-boost"><div class="row"><span class="lbl" title="Boost-Reserve">Boost<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       </div>
       </div>
     </div>
@@ -3064,7 +3076,7 @@ function buildShield(n) {
   $("#sh-arcs").innerHTML = SH_LAYOUT[n].map(([i, mid, span, name]) => {
     const gap = span >= 360 ? 0 : 5, a0 = mid - span / 2 + gap, a1 = mid + span / 2 - gap;
     const bands = [[80, 40], [86, 44], [92, 48]].map(([rx, ry]) => `<path class="sh-band" d="${shArc(a0, a1, rx, ry)}"/>`).join("");
-    const rad = mid * Math.PI / 180, lx = 100 + 64 * Math.cos(rad), ly = 56 + 33 * Math.sin(rad) + 3.5;
+    const rad = mid * Math.PI / 180, lx = 100 + 64 * Math.cos(rad), ly = 56 + 33 * Math.sin(rad) + 3.5 + (Math.abs(Math.cos(rad)) > 0.9 ? 18 : 0); // side values below the big number
     const label = i < 0 ? "" : `<text class="sh-v" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">—</text>`;
     return `<g class="sh-face" data-i="${i}"><title>${esc(name)}</title>${bands}${label}</g>`;
   }).join("");
@@ -3358,7 +3370,16 @@ function render(f) {
   const nFaces = faces.length === 1 ? 1 : faces.length === 2 ? 2 : 4;
   if (shBox.dataset.faces !== String(nFaces)) { shBox.dataset.faces = String(nFaces); buildShield(nFaces); }
   set("shield-total-k", nFaces === 1 ? "Rundumschild" : "Schilde");
-  $("#sh-total").textContent = pct(total);
+  // the total as big as the speed, the ship beside it: the pair is centred
+  const shOk = ok(total);
+  $("#sh-num").textContent = shOk ? String(Math.round(Math.max(0, total) * 100)) : "—";
+  $("#sh-unit").style.display = shOk ? "" : "none";
+  const shW = $("#sh-total").getComputedTextLength?.() || 0;
+  if (shW) {
+    const x0 = 100 - (shW + 26) / 2 + 26;
+    $("#sh-total").setAttribute("x", x0.toFixed(1));
+    $("#sh-ship").setAttribute("x", (x0 - 26).toFixed(1));
+  }
   for (const g of document.querySelectorAll("#sh-arcs .sh-face")) {
     const i = Number(g.dataset.i), r = i < 0 ? total : num(faces[i]);
     const v = ok(r) ? Math.max(0, Math.min(1, r)) : 0;
