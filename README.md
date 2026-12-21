@@ -153,7 +153,7 @@ den Flug-Seiten aus (über *Seite anpassen* einschaltbar).
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten
-Herstellern bleibt es cyan. Warn- und Alarmfarben bleiben überall gleich.
+Herstellern bleibt es cyan. Warn- und Alarmfarben bleiben überall gleich. Bei Drake-Schiffen und -Fahrzeugen liegt zusätzlich eine Schmutzschicht über dem Bildschirm (Staub, Schmierer, Kratzer); Klicks gehen durch sie hindurch.
 
 Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen nicht flackert, wartet es dafür
 0,8 s auf stabile Daten.

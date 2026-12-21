@@ -214,6 +214,8 @@
   #card-flight.nodata .veh-img { aspect-ratio: 16 / 7; }
   #card-flight .body:has(> .veh-img:not([hidden])) .hero { margin: 0 0 8px; }
   #card-flight .body:has(> .veh-img:not([hidden])) .hero .num { font-size: 38px; }
+  #card-flight .hero .unit { white-space: nowrap; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .hero .num.long { font-size: 30px; }
   #card-flight .body:has(> .veh-img:not([hidden])) .stats { gap: 7px 10px; }
   #card-flight .body:has(> .veh-img:not([hidden])) .stat .k { font-size: 10px; }
   #card-flight .body:has(> .veh-img:not([hidden])) .stat .v { font-size: 14.5px; }
@@ -589,6 +591,10 @@
   body[data-maker="drake"] { --acc-rgb: 255, 166, 64; --accent: #ffa640; --accent-glow: rgba(255, 166, 64, 0.5); --series-1: #ffa640;
     --ink: #ffefdd; --ink-2: #d7a061; --surface: rgba(43, 28, 11, 0.62); --bg-a: #472e12; --bg-b: #170f06; --bg-c: #080502;
     --hdr-a: rgba(61, 40, 15, 0.9); --hdr-b: rgba(26, 17, 6, 0.7); }
+  /* Drake: a used, dusty look - a dirt layer over the whole screen (on top, clicks pass through) */
+  body[data-maker="drake"]::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(10, 6, 2, .38) 100%),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .03  0 0 0 0 .02  0 0 0 0 .01  1.7 0 0 0 -.92'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85  0 0 0 0 .7  0 0 0 0 .5  1.1 0 0 0 -.68'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url%28%23b%29'/%3E%3Crect width='520' height='520' filter='url%28%23g%29'/%3E%3Cg fill='none' stroke='%23e8c896' stroke-opacity='.06' stroke-width='.7' stroke-linecap='round'%3E%3Cpath d='M28 84l150-24M306 402l118 34M62 330l44 96M398 118l76-58M180 250l60 6M450 300l-30 80M120 470l90-20'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 520px 520px repeat; }
   body[data-maker="argo"] { --acc-rgb: 242, 193, 78; --accent: #f2c14e; --accent-glow: rgba(242, 193, 78, 0.5); --series-1: #f2c14e;
     --ink: #fdf4df; --ink-2: #cfb169; --surface: rgba(41, 33, 13, 0.62); --bg-a: #443616; --bg-b: #161107; --bg-c: #070602;
     --hdr-a: rgba(58, 46, 19, 0.9); --hdr-b: rgba(24, 19, 8, 0.7); }
@@ -3045,8 +3051,8 @@ async function pressControl(c) {
     b.classList.remove("pending");
   }
 }
-// shield picture: 1 face (bubble), 2 (front/back) or 4 (quadrants), as the game reports them
-const SH_LAYOUT = { 1: [[-1, -90, 360, "Rundumschild"]], 2: [[0, -90, 180, "Vorne"], [1, 90, 180, "Hinten"]],
+// shield picture: 1 face (bubble: brackets left and right, "((( 100 % )))"), 2 (front/back) or 4 (quadrants)
+const SH_LAYOUT = { 1: [[-1, 180, 100, "Rundumschild"], [-1, 0, 100, "Rundumschild"]], 2: [[0, -90, 180, "Vorne"], [1, 90, 180, "Hinten"]],
   4: [[0, -90, 90, "Vorne"], [3, 0, 90, "Rechts"], [1, 90, 90, "Hinten"], [2, 180, 90, "Links"]] };
 const shLast = {};
 function shArc(a0, a1, rx, ry) {
@@ -3059,7 +3065,7 @@ function buildShield(n) {
     const gap = span >= 360 ? 0 : 5, a0 = mid - span / 2 + gap, a1 = mid + span / 2 - gap;
     const bands = [[80, 40], [86, 44], [92, 48]].map(([rx, ry]) => `<path class="sh-band" d="${shArc(a0, a1, rx, ry)}"/>`).join("");
     const rad = mid * Math.PI / 180, lx = 100 + 64 * Math.cos(rad), ly = 56 + 33 * Math.sin(rad) + 3.5;
-    const label = span >= 360 ? "" : `<text class="sh-v" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">—</text>`;
+    const label = i < 0 ? "" : `<text class="sh-v" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">—</text>`;
     return `<g class="sh-face" data-i="${i}"><title>${esc(name)}</title>${bands}${label}</g>`;
   }).join("");
 }
@@ -3312,6 +3318,7 @@ function render(f) {
   const spd = num(ins?.speed);
   const [spdNum, spdUnit] = speedText(spd);
   set("speed", spdNum);
+  keyEls.speed?.classList.toggle("long", String(spdNum).length > 5);
   set("speed-unit", spdUnit);
   const alt = num(ins?.altitude), ralt = num(ins?.radar_altitude);
   const space = (x) => !ok(x) || Math.abs(x) >= 1e6;
