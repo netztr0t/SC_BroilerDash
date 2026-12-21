@@ -184,7 +184,19 @@
   .veh-img figcaption { position: absolute; right: 8px; bottom: 5px; z-index: 1; font-size: 10px; letter-spacing: .04em; }
   .veh-img figcaption a { color: var(--ink-2); text-decoration: none; }
   .veh-img figcaption a:hover { color: var(--ink); text-decoration: underline; }
-  /* flight card: picture on the left half, speed and values beside it */
+  /* flight card: picture on the left half, speed and values beside it; shields and hull below */
+  #card-flight .flight-int { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: center;
+                             margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  #card-flight.nodata .flight-int { display: none; }
+  #card-flight .flight-int:has(> #shield-box[hidden]) { grid-template-columns: 1fr; }
+  #card-flight .flight-int .shields { margin: 0; gap: 4px; }
+  #card-flight .flight-int .face { padding: 3px 4px 5px; }
+  #card-flight .flight-int .face .k { font-size: 10px; }
+  #card-flight .flight-int .face .v { font-size: 13px; }
+  #card-flight .flight-int .face.center .v { font-size: 18px; }
+  #card-flight .flight-int .meter { margin: 0 0 7px; }
+  #card-flight .flight-int .meter:last-child { margin-bottom: 0; }
+  #card-flight .flight-int .meter .lbl { font-size: 11px; }
   #card-flight .body:has(> .veh-img:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: stretch; }
   #card-flight .body > .nodata-note { grid-column: 1 / -1; }
   #card-flight .body:has(> .veh-img:not([hidden])) .veh-img { margin: 0; aspect-ratio: auto; min-height: 120px; }
@@ -198,6 +210,7 @@
   @media (max-width: 520px) {
     #card-flight .body:has(> .veh-img:not([hidden])) { display: block; }
     #card-flight .body .veh-img { aspect-ratio: 16 / 7; margin: 0 0 10px; }
+    #card-flight .flight-int { grid-template-columns: 1fr; gap: 10px; }
   }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
   .card.wide { grid-column: span 2; }
@@ -1094,15 +1107,9 @@
         <div class="stat" data-modes="flight"><div class="k">Status</div><div class="v" data-k="landed">—</div></div>
         <div class="stat" data-modes="vehicle"><div class="k">Licht</div><div class="v" data-k="lights">—</div></div>
         <div class="stat" data-modes="vehicle"><div class="k">Türen</div><div class="v" data-k="doors">—</div></div>
-        <div class="stat" data-modes="vehicle"><div class="k">Rumpf</div><div class="v" data-k="hull-short">—</div></div>
       </div>
       </div>
-    </div>
-  </section>
-  <section class="card" id="card-integrity" data-show="flight vehicle">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-shield"/></svg><span data-k="integrity-title">Schilde &amp; Rumpf</span></span></h2>
-    <p class="absent-note">Keine Schiffsdaten.</p>
-    <div class="body">
+      <div class="flight-int">
       <div class="shields" id="shield-box">
         <div class="face" id="f-front"><div class="k">Vorne</div><div class="v">—</div><div class="bar"></div></div>
         <div class="face" id="f-left"><div class="k">Links</div><div class="v">—</div><div class="bar"></div></div>
@@ -1110,9 +1117,12 @@
         <div class="face" id="f-right"><div class="k">Rechts</div><div class="v">—</div><div class="bar"></div></div>
         <div class="face" id="f-back"><div class="k">Hinten</div><div class="v">—</div><div class="bar"></div></div>
       </div>
+      <div class="int-meters">
       <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      </div>
+      </div>
     </div>
   </section>
   <section class="card" id="card-qt" data-show="flight">
@@ -1966,7 +1976,6 @@ function applyView() {
   set("flight-title", m === "vehicle" ? "Fahrzeug" : "Flug");
   $("#flight-ico").setAttribute("href", m === "vehicle" ? "#i-rover" : "#i-ship");
   $("#mode-ico").setAttribute("href", { foot: "#i-person", flight: "#i-ship", vehicle: "#i-rover", idle: "#i-menu" }[m]);
-  set("integrity-title", m === "vehicle" ? "Zustand" : "Schilde & Rumpf");
   const fl = keyEls["fuel-label"];
   if (fl) fl.firstChild.textContent = m === "vehicle" ? "Treibstoff" : "Wasserstoff";
 }
@@ -3266,13 +3275,13 @@ function render(f) {
   const pv = !vs && seatClass(f) ? { class_name: seatClass(f), name: seatVehicle(f) } : null;
   if (seatOnly !== !!pv) {
     seatOnly = !!pv;
-    document.querySelectorAll("#card-integrity .absent-note, #card-sys .absent-note, #card-power .absent-note").forEach((n) => {
+    document.querySelectorAll("#card-sys .absent-note, #card-power .absent-note").forEach((n) => {
       n.textContent = seatOnly ? "Das Spiel sendet für dieses Fahrzeug keine Daten." : "Nicht an einer Fahrzeugsteuerung.";
     });
   }
   card("card-power", hasVeh);
   renderPower(vs);
-  for (const id of ["card-integrity", "card-sys"]) card(id, hasVeh);
+  card("card-sys", hasVeh);
   card("card-flight", hasVeh || seatOnly);
   $("#card-flight").classList.toggle("nodata", seatOnly);
   set("ship", vs ? [vs.manufacturer, vs.name].filter(Boolean).join(" · ") || "—" : pv ? vehImgTitle || pv.name : "—");
@@ -3318,7 +3327,6 @@ function render(f) {
   const door = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_");
   const lock = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_");
   set("doors", door ? `${door === "OPENED" ? "offen" : "zu"}${lock === "LOCKED" ? " · verriegelt" : ""}` : "—");
-  set("hull-short", pct(num(vs?.health)));
   document.getElementById("shield-box").hidden = !vs?.shields;
   set("landed", vs?.flight?.state ? (vs.flight.state.is_landed ? "gelandet" : "in der Luft") : "—");
 
@@ -3337,7 +3345,7 @@ function render(f) {
   const shBox = document.getElementById("shield-box");
   const nFaces = String(faces.length || 4);
   if (shBox.dataset.faces !== nFaces) shBox.dataset.faces = nFaces;
-  set("shield-total-k", faces.length === 1 ? "Rundumschild" : "Schilde gesamt");
+  set("shield-total-k", faces.length === 1 ? "Rundumschild" : "Schilde");
   if (faces.length === 1) {
     totalEl.querySelector(".bar").style.width = ok(total) ? `${Math.max(0, Math.min(1, total)) * 100}%` : "0";
     totalEl.dataset.s = level(ok(total) ? total * 100 : undefined, lowStd);

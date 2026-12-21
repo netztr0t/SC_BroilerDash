@@ -37,8 +37,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 
 | Kachel | Inhalt |
 |---|---|
-| **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
-| **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Boost |
+| **Flug / Fahrzeug** | Bild des Schiffs, daneben Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk; darunter die Schilde (jede Seite einzeln, 1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff und Boost |
 | **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki (eingeklappt, Klick klappt sie auf); alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Schalterleiste** (rechts) | ATC, Energie, Triebwerke, Fahrwerk, VTOL, Licht, Türen – immer am selben Platz |
@@ -117,7 +116,7 @@ dann folgen drei Spalten:
 | Spalte | Inhalt |
 |---|---|
 | **Vor Ort** | Auftrag, Ausrüstung, Rohstoffe, Ereignisse |
-| **Schiff** | Energie & Steuerung, Flug, Schilde & Rumpf, Quantum, Systeme, Tempo-Verlauf |
+| **Schiff** | Energie & Steuerung, Flug (mit Schilden und Rumpf), Quantum, Systeme, Tempo-Verlauf |
 | **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
 
 **Seiten:** Jede Seite hat ihre eigenen Kacheln und ihre eigene Anordnung. Das Dashboard wählt die Seite selbst:
