@@ -50,6 +50,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
+| **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen aus dem Wiki |
 | **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
 | **Ereignisse, Verlauf** | Ereignisprotokoll, Tempo der letzten 60 s |
 
@@ -115,7 +116,7 @@ dann folgen drei Spalten:
 
 | Spalte | Inhalt |
 |---|---|
-| **Vor Ort** | Auftrag, Rohstoffe, Ereignisse |
+| **Vor Ort** | Auftrag, Ausrüstung, Rohstoffe, Ereignisse |
 | **Schiff** | Energie & Steuerung, Flug, Schilde & Rumpf, Quantum, Systeme, Tempo-Verlauf |
 | **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
 
@@ -141,6 +142,15 @@ weil der Zustand unbekannt ist; Tempo und Zustand fehlen, weil das Spiel sie nic
 Mit der **Pinnadel** oben an der Leiste legst du fest, ob sie immer da ist (angepinnt, Standard) oder sich außerhalb
 eines Schiffs zu einem schmalen Streifen mit nur der Nadel zusammenklappt. Das gilt je Gerät. Auf dem Handy liegt die
 Leiste unten am Bildschirm.
+
+**Hersteller-Logo:** Im Schiff oder Fahrzeug steht oben in der Titelleiste das Logo des Herstellers in dessen Farbe. Das
+Logo lädt der Browser aus dem deutschen Star Citizen Wiki (Kategorie „Logo (Unternehmen)“); ein Klick öffnet die Wiki-Seite.
+
+**Ausrüstung:** Die Telemetrie kennt deine Ausrüstung nicht, die `Game.log` schon: Bei jedem Spawn und jedem Umziehen
+schreibt das Spiel, was angelegt wird. Die Kachel zeigt diesen Stand („Stand 17:09“). Verbrauchte MedPens oder
+weggeworfene Waffen verschwinden erst beim nächsten Umziehen oder Spawn, weil das Spiel nur Angelegtes meldet.
+Munitionsstand und Zustand der Gegenstände stehen nirgends drin. Die Kachel ist auf der Seite *Zu Fuß* an und auf
+den Flug-Seiten aus (über *Seite anpassen* einschaltbar).
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten

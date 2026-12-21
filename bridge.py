@@ -508,6 +508,77 @@ class FactionImage:
 FACTION_IMAGES = FactionImage()
 
 
+class MakerLogo:
+    """Logo of a vehicle maker from the German Star Citizen Wiki (category "Logo (Unternehmen)").
+    Only the address of the SVG is returned; the browser loads it itself (nothing is bundled)."""
+
+    API = "https://star-citizen.wiki/api.php"
+    # maker codes at the start of class names (e.g. "GRIN_UTV", "DRAK_Cutlass_Black")
+    CODES = {"DRAK": "Drake Interplanetary", "GRIN": "Greycat Industrial", "RSI": "Roberts Space Industries",
+             "AEGS": "Aegis Dynamics", "ANVL": "Anvil Aerospace", "ORIG": "Origin Jumpworks", "CRUS": "Crusader Industries",
+             "MISC": "Musashi Industrial", "ARGO": "Argo Astronautics", "CNOU": "Consolidated Outland",
+             "KRIG": "Kruger Intergalactic", "ESPR": "Esperia", "TMBL": "Tumbril", "BANU": "Banu", "XIAN": "Aopoa",
+             "XNAA": "Aopoa", "GAMA": "Gatac", "MRAI": "Mirai", "VNCL": "Vanduul"}
+
+    def __init__(self) -> None:
+        self._files: dict[str, str] | None = None  # normalised name -> file title
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", s.lower().replace("&", "and"))
+
+    def _get(self, params: dict) -> dict:
+        req = urllib.request.Request(f"{self.API}?{urllib.parse.urlencode({**params, 'format': 'json'})}",
+                                     headers={"User-Agent": "SC-BroilerDash"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def _list(self) -> dict[str, str]:
+        files, cont = {}, {}
+        for _ in range(5):
+            d = self._get({"action": "query", "list": "categorymembers", "cmtitle": "Kategorie:Logo_(Unternehmen)",
+                           "cmlimit": 500, "cmtype": "file", **cont})
+            for m in d.get("query", {}).get("categorymembers", []):
+                title = m.get("title", "")
+                if title.lower().endswith(".svg"):
+                    files[self._norm(title.split(":", 1)[-1][:-4])] = title
+            cont = d.get("continue") or {}
+            if not cont:
+                break
+        return files
+
+    def lookup(self, maker: str, cls: str) -> dict:
+        name = maker.strip() or self.CODES.get((cls.split("_", 1)[0] if cls else "").upper(), "")
+        key = self._norm(name)
+        if not key:
+            return {"found": False}
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        try:
+            if self._files is None:
+                self._files = self._list()
+            title = self._files.get(key) or next(
+                (t for n, t in sorted(self._files.items(), key=lambda x: len(x[0])) if n.startswith(key) or key.startswith(n)), None)
+            result = {"found": False}
+            if title:
+                d = self._get({"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url"})
+                info = next(iter(d.get("query", {}).get("pages", {}).values()), {}).get("imageinfo") or [{}]
+                url = info[0].get("url", "")
+                if url.startswith("https://cdn.star-citizen.wiki/"):
+                    result = {"found": True, "name": name, "image": url, "page": info[0].get("descriptionurl", "")}
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err)}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+MAKER_LOGOS = MakerLogo()
+
+
 COMPONENT_TYPES = ("PowerPlant", "Shield", "Cooler")
 
 
@@ -883,6 +954,9 @@ class GameLog:
     UPSERT = re.compile(r"<ObjectiveUpserted> .*?mission_id (" + ID + r") - objective_id ([0-9a-f-]+) - state "
                         r"MISSION_OBJECTIVE_STATE_([A-Z_]+)")
     TAG = re.compile(r"<EM\d>(.*?)</EM\d>")
+    # what the player carries: written at every spawn and every change of the loadout
+    ATTACH = re.compile(r"<AttachmentReceived> Player\[[^\]]*\] Attachment\[[^,\]]*, ([^,\]]+), (\d+)\] "
+                        r"Status\[\w+\] Port\[([^\]]+)\]")
     # notification kinds by their prefix (English and German game text)
     ACCEPT = ("contract accepted", "auftrag angenommen")
     DONE = ("contract complete", "auftrag abgeschlossen")
@@ -900,6 +974,9 @@ class GameLog:
 
     def _reset(self) -> None:
         self.missions: dict[str, dict] = {}
+        self.gear: dict[str, dict] = {}  # port -> item
+        self.gear_at: str | None = None
+        self._gear_last: str | None = None
         self.session_start: str | None = None
         self._pending = ""  # a notification whose text runs over several lines
 
@@ -923,6 +1000,7 @@ class GameLog:
                 self._line(line)
         self.missions = {k: m for k, m in self.missions.items() if m["state"] != "active"}
         self.session_start, self._pending = None, ""
+        self.gear, self.gear_at, self._gear_last = {}, None, None  # only what is carried in this session
 
     @staticmethod
     def candidates() -> list[Path]:
@@ -977,6 +1055,10 @@ class GameLog:
             return
         if "<" not in body:
             return
+        if "<AttachmentReceived>" in body:
+            if m := self.ATTACH.search(body):
+                self._attach(m.group(1), m.group(2), m.group(3), ts)
+            return
         if m := self.MARKER.search(body):
             mid, _gen, contract, defid = m.groups()
             mis = self._mission(mid, ts)
@@ -998,6 +1080,47 @@ class GameLog:
             if obj:
                 obj["state"] = {"INPROGRESS": "active", "COMPLETED": "done", "FAILED": "failed",
                                 "WITHDRAWN": "withdrawn"}.get(m.group(3), obj["state"])
+
+    @staticmethod
+    def gear_kind(port: str) -> str | None:
+        p = port.lower()
+        if p.startswith("armor_") or p in ("backpack", "helmethook_attach"):
+            return "armor"
+        if p.startswith(("wep_", "weapon_attach_hand")):
+            return "weapon"
+        if p.startswith("utility_attach") or "gadget" in p:
+            return "utility"
+        if p.startswith("grenade_attach"):
+            return "grenade"
+        if p.startswith(("medpen_attach", "oxypen_attach")):
+            return "medical"
+        if re.fullmatch(r"magazine_attach_\d+", p):
+            return "ammo"
+        return None
+
+    def _attach(self, cls: str, iid: str, port: str, ts: str) -> None:
+        if port == "Body_ItemPort":  # a new body: the whole loadout follows
+            self.gear, self._gear_last, self.gear_at = {}, None, ts
+            return
+        kind = self.gear_kind(port)
+        if kind is None:
+            # a magazine, module or scope in the item attached just before
+            parent = self.gear.get(self._gear_last or "")
+            if parent and re.fullmatch(r"(magazine|module|optics|barrel|underbarrel|scope|battery)_attach", port.lower()) and all(c["id"] != iid for c in parent["children"]):
+                parent["children"].append({"id": iid, "class": cls, "port": port})
+            return
+        children = []
+        for p, it in list(self.gear.items()):  # the same item moved, e.g. from the holster into the hand
+            if it["id"] == iid:
+                children = it["children"]
+                del self.gear[p]
+        self.gear[port] = {"port": port, "class": cls, "id": iid, "kind": kind, "children": children}
+        self._gear_last, self.gear_at = port, ts
+
+    def gear_snapshot(self) -> dict:
+        with self._lock:
+            return {"found": self.path is not None, "at": self.gear_at,
+                    "items": [{**it, "children": [dict(c) for c in it["children"]]} for it in self.gear.values()]}
 
     def _notification(self, text: str, ts: str) -> None:
         m = self.NOTIF.search(text)
@@ -1778,6 +1901,9 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 self._mission()
             elif path == "/resources":
                 self._resources()
+            elif path == "/maker-logo":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._json(MAKER_LOGOS.lookup(query.get("maker", [""])[0][:80], query.get("class", [""])[0][:80]))
             elif path == "/vehicle-image":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._json(VEHICLE_IMAGES.lookup(query.get("class", [""])[0][:80], query.get("name", [""])[0][:80]))
@@ -1798,6 +1924,8 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 self._json(SCAN_READER.status())
             elif path == "/contracts":
                 self._json(GAME_LOG.snapshot())
+            elif path == "/gear":
+                self._json(GAME_LOG.gear_snapshot())
             elif path == "/signatures":
                 self._json(SIGNATURES.get())
             elif path == "/actions":

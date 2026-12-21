@@ -108,6 +108,8 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /mission?…` | Missionsbeschreibung aus der Wiki API |
 | `GET /resources?…` | Rohstoffe eines Orts |
 | `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log`; dazu die in den letzten 24 h beendeten aus `logbackups/` (offene von dort nicht) |
+| `GET /gear` | Ausrüstung aus den `<AttachmentReceived>`-Zeilen der `Game.log`: `{found, at, items:[{port, class, id, kind, children}]}`. `Body_ItemPort` startet einen neuen Satz; dasselbe `id` an einem neuen Port ist ein Umstecken (Holster → Hand); Magazin/Modul/Optik hängen am zuletzt gemeldeten Gegenstand |
+| `GET /maker-logo?maker=&class=` | SVG-Logo des Herstellers aus dem deutschen Wiki (`Kategorie:Logo_(Unternehmen)`), Name aus der Telemetrie oder dem Klassen-Kürzel (`GRIN_…`); nur die URL, der Browser lädt das Bild (CDN erlaubt CORS, es wird per CSS-`mask` in Akzentfarbe gezeichnet) |
 | `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |
 | `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
 | `GET /actions` | vom Spiel gemeldete Aktionen |
