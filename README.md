@@ -39,7 +39,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
 | **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Quantum-Treibstoff, Boost |
 | **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
-| **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki; alle angenommenen Aufträge der Sitzung zum Durchblättern |
+| **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki (eingeklappt, Klick klappt sie auf); alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
 | **Quantum-Antrieb** | Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
@@ -189,6 +189,9 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
   Tonfolge, wenn er zum Auftrag passt. Browser spielen Töne erst nach dem ersten Klick auf die Seite.
 - Auto-Lesen bevorzugt Werte, die zum Auftrag passen: Stehen mehrere Zahlen im Bild, wird zuerst die passende gelesen,
   und ein passender Wert wird nicht von einem neueren unpassenden verdrängt.
+- **Mehrere Aufträge:** Die Erze aller angenommenen Aufträge zählen, nicht nur die des angezeigten. Die der anderen
+  stehen unter „Andere angenommene Aufträge“; ein Klick auf den Titel zeigt diesen Auftrag. Passt ein Wert zu einem
+  anderen Auftrag, blinkt und klingt es genauso, und der Hinweis nennt den Auftrag.
 - Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
 
 **Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von

@@ -334,6 +334,12 @@
   .ore-b { padding: 6px 8px; margin: 0 -8px; border: 1px solid transparent; border-radius: 4px; }
   .ore-b.jobhit { border-color: var(--good); background: rgba(61, 220, 151, .14); }
   .ore-b.jobhit .ore-h b, .ore-b.jobhit .ore-goal { color: var(--good); }
+  .ore-k2 { display: block; margin-top: 10px; }
+  .ore-job { border-left: 2px solid var(--border); padding-left: 8px; margin: 4px 0 6px; }
+  .ore-job .ore-b { margin: 0; }
+  .ore-job-t { background: none; border: 0; padding: 2px 0; color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+  .ore-job-t:hover { text-decoration: underline; }
+  .job-banner small { display: block; font-size: 11px; opacity: .85; font-weight: 400; }
   .ore-goal { font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
   .sig-hit.job { border-color: var(--good); background: rgba(61, 220, 151, .16); }
   .sig-hit.job .sig-k { color: var(--good); }
@@ -359,6 +365,14 @@
   .c-wiki .desc { white-space: pre-line; max-height: 280px; overflow: auto; color: var(--ink); line-height: 1.45;
                   background: #141414; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
   .c-wiki .note { color: var(--ink-2); }
+  .desc-fold summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; list-style: none; padding: 4px 0; }
+  .desc-fold summary::-webkit-details-marker { display: none; }
+  .desc-fold summary::before { content: "▸"; color: var(--accent); transition: transform .15s; }
+  .desc-fold[open] summary::before { transform: rotate(90deg); }
+  .desc-t { font-weight: 600; color: var(--accent); flex: none; }
+  .desc-peek { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .desc-fold[open] .desc-peek { display: none; }
+  .desc-fold .desc { margin-top: 4px; }
   .c-wiki a { color: var(--series-1); }
   .kv dd { margin: 0; font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -986,7 +1000,7 @@ const EXACT = {
   "wählen": "select", "Werkzeug": "tool", "Strahlen": "beams", "drehen": "rotate", "umschalten": "toggle", "zentrieren": "center",
   "näher": "closer", "weiter": "further", "fest/frei": "fixed/free", "an/aus": "on/off", "Funkruf": "Hail", "an Ziel": "target", "anfragen": "request",
   "öffnen": "open", "schließen": "close",
-  "Ton": "Sound", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
+  "Ton": "Sound", "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
   "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
   "The telemetry does not report the cargo. Here are the actions for loading and unloading.",
   // header, footer, connection
@@ -1670,6 +1684,12 @@ function renderContract() {
   rememberGoal(live);
   const goal = tidyGoal(v?.current_objective?.text);
   jobText = [v?.title, goal, ...objs.map((o) => o.text), ...goalsOf(v)].filter(Boolean).join("\n");
+  // the other accepted contracts: their ores count as well (scan values fitting any of them light up)
+  jobOthers = list.filter((e) => e !== entry && (e.kind === "live" || e.kind === "held")).map((e) => {
+    const c = e.kind === "live" ? live : null;
+    return { key: e.key, title: e.title, text: [e.title, tidyGoal(c?.current_objective?.text), ...(e.log?.objectives || []).map((o) => o.text),
+                                                 ...goalsOf({ title: e.title })].filter(Boolean).join("\n") };
+  });
   renderJobOres();
   const ends = num(v?.ends_at_unix_ms);
   if (ok(ends) && ends > 0) {
@@ -1715,6 +1735,8 @@ function loadMission(c) {
   fetch(`/mission?${q}`).then((r) => r.json()).then((m) => {
     if (missionKey !== key) return; // contract changed meanwhile
     box.innerHTML = missionHTML(m);
+    // folded by default; the choice is kept for the next contracts
+    box.querySelector(".desc-fold")?.addEventListener("toggle", (e) => localStorage.setItem("sc-desc-open", e.target.open ? "1" : "0"));
     jobWiki = m.found ? [m.mission_type, m.description].filter(Boolean).join("\n") : "";
     renderJobOres();
   }).catch(() => { if (missionKey === key) { box.innerHTML = `<div class="note">Wiki nicht erreichbar.</div>`; missionKey = null; } });
@@ -1735,7 +1757,9 @@ function missionHTML(m) {
   const version = (m.version || "").split("-")[0];
   return `<div class="src">Aus dem Star Citizen Wiki${version ? ` · Stand ${esc(version)}` : ""}${m.match === "title" ? " · Mission mit gleichem Titel" : ""}</div>
     <div class="facts">${facts.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
-    <div class="desc">${esc(m.description || "Keine Beschreibung.")}</div>
+    <details class="desc-fold"${localStorage.getItem("sc-desc-open") === "1" ? " open" : ""}>
+      <summary><span class="desc-t">Beschreibung</span><span class="desc-peek">${esc((m.description || "").split("\n").find((l) => l.trim()) || "")}</span></summary>
+      <div class="desc">${esc(m.description || "Keine Beschreibung.")}</div></details>
     <div style="margin-top:6px">${link(m.url, "Im Wiki öffnen ↗")}</div>`;
 }
 
@@ -1888,7 +1912,7 @@ function sigMatches(v) {
   return out.sort((a, b) => exact(a) - exact(b) || job(a) - job(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
 }
 // ---- ores a mining contract asks for, and the radar numbers they show (base signature × rocks)
-let jobText = "", jobWiki = "", jobOres = [];
+let jobText = "", jobWiki = "", jobOres = [], jobOthers = [];
 // The telemetry sends only the current objective ("Mine Iron (RS 4270) Asteroids: %ls"); the next one
 // ("Mine Aluminium (RS 4285)") comes later. Every objective with an RS value seen for a contract is kept.
 const JOB_GOALS_KEY = "sc-job-goals";
@@ -1925,8 +1949,8 @@ function oreBook() {
   for (const g of resData?.groups || []) if (g.kind === "mineable" || !g.kind) for (const it of g.items || []) put(it.label, it.signature, g.mining_type, it.tier);
   return book;
 }
-function findJobOres() {
-  const text = `${jobText}\n${jobWiki}`.toLowerCase();
+function findJobOres(raw) {
+  const text = raw.toLowerCase();
   if (!text.trim() || !JOB_WORDS.test(text)) return [];
   const book = oreBook(), found = new Map();
   const pos = (w) => { const m = new RegExp(`(^|[^a-zäöüß])${reEsc(w)}(?![a-zäöüß])`).exec(text); return m ? m.index : -1; };
@@ -1935,7 +1959,7 @@ function findJobOres() {
   for (const [alias, label] of Object.entries(ORE_ALIAS)) add(book.get(label.toLowerCase()), pos(alias));
   // the contract often names the value itself: "Mine Iron (RS 4270)"
   const named = [];
-  for (const m of `${jobText}\n${jobWiki}`.matchAll(/([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß -]{1,30}?)\s*\(\s*RS\s*([\d.,]{4,7})\s*\)/g)) {
+  for (const m of raw.matchAll(/([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß -]{1,30}?)\s*\(\s*RS\s*([\d.,]{4,7})\s*\)/g)) {
     const sig = Number(m[2].replace(/[.,]/g, "")), name = m[1].replace(/^(mine|abbauen|baue|abbau von)\s+/i, "").trim();
     if (!sig || named.some((o) => o.sig === sig)) continue;
     const known = book.get(name.toLowerCase()) || book.get((ORE_ALIAS[name.toLowerCase()] || "").toLowerCase());
@@ -1948,21 +1972,34 @@ function findJobOres() {
 }
 function sigNow() { return Number(($("#sig-input")?.value || "").replace(/[^0-9]/g, "")) || 0; }
 function renderJobOres() {
-  jobOres = findJobOres();
+  const mine = findJobOres(`${jobText}\n${jobWiki}`);
+  const others = [];
+  for (const c of jobOthers)
+    for (const o of findJobOres(c.text))
+      if (![...mine, ...others].some((x) => x.sig === o.sig)) others.push({ ...o, job: c.title, jobKey: c.key });
+  jobOres = [...mine, ...others];
   const box = $("#c-ores");
   box.hidden = !jobOres.length;
   const here = oresHere(), now = sigNow();
-  writeHTML(box, !jobOres.length ? "" : `<span class="k">${t("Gültige Scanwerte für diesen Auftrag", "Valid scan values for this contract")}</span>` +
-    jobOres.map((o) => {
+  const block = (o) => {
       const kmax = JOB_KMAX[o.type] || 6;
       const ks = Array.from({ length: kmax }, (_, i) => i + 1).map((k) =>
         `<span class="${now && Math.abs(now - k * o.sig) <= now * 0.002 ? "hit" : ""}"><i>${k}×</i>${de(k * o.sig, 0)}</span>`).join("");
       const where = resData ? (here.has(o.label) ? t(` · kommt hier vor (${resData.location})`, ` · found here (${resData.location})`)
                                                  : t(` · nicht an diesem Ort (${resData.location})`, ` · not at this place (${resData.location})`)) : "";
       const hit = now && jobFit(now)?.ore.sig === o.sig;
-      return `<div class="ore-b${hit ? " jobhit" : ""}" data-sig="${o.sig}">${o.goal ? `<div class="ore-goal">${esc(o.goal)}</div>` : ""}<div class="ore-h"><b>${esc(o.label)}</b><small><span>${esc(MINING[o.type] || o.type)}</span>${o.tier ? ` · <span>${esc(TIER[o.tier] || o.tier)}</span>` : ""}</small></div>
+    return `<div class="ore-b${hit ? " jobhit" : ""}" data-sig="${o.sig}">${o.goal ? `<div class="ore-goal">${esc(o.goal)}</div>` : ""}<div class="ore-h"><b>${esc(o.label)}</b><small><span>${esc(MINING[o.type] || o.type)}</span>${o.tier ? ` · <span>${esc(TIER[o.tier] || o.tier)}</span>` : ""}</small></div>
         <div class="ore-ks">${ks}</div><div class="ore-note">${t("Radar-Signatur", "radar signature")} ${de(o.sig, 0)} ${t("je Stein", "per rock")}${esc(where)}</div></div>`;
-    }).join("") + `<div class="ore-note">${t("Die Zahl beim Radar-Ping ist die Signatur des Erzes mal der Anzahl der Steine. Steht dort einer dieser Werte, kann es das gesuchte Erz sein – sicher ist es erst nach dem Scan (Zusammensetzung).",
+  };
+  // the other contracts' ores, grouped by contract; a click on the title shows that contract
+  const groups = [...new Set(others.map((o) => o.jobKey))].map((key) => {
+    const os = others.filter((o) => o.jobKey === key);
+    return `<div class="ore-job"><button type="button" class="ore-job-t" data-key="${esc(key)}" title="${t("Diesen Auftrag anzeigen", "Show this contract")}">${esc(os[0].job)} ›</button>${os.map(block).join("")}</div>`;
+  }).join("");
+  writeHTML(box, !jobOres.length ? "" :
+    (mine.length ? `<span class="k">${t("Gültige Scanwerte für diesen Auftrag", "Valid scan values for this contract")}</span>` + mine.map(block).join("") : "") +
+    (groups ? `<span class="k ore-k2">${t("Andere angenommene Aufträge", "Other accepted contracts")}</span>` + groups : "") +
+    `<div class="ore-note">${t("Die Zahl beim Radar-Ping ist die Signatur des Erzes mal der Anzahl der Steine. Steht dort einer dieser Werte, kann es das gesuchte Erz sein – sicher ist es erst nach dem Scan (Zusammensetzung).",
       "The number at a radar ping is the ore's signature times the number of rocks. If it shows one of these values it can be the ore you need – you only know for sure after the scan (composition).")}</div>`);
 }
 function renderSig() {
@@ -2007,7 +2044,8 @@ function renderSig() {
   // an ore of the contract that is not in the signature table (only named in the contract): own row
   const extra = fit && !show.some((m) => m.sig === fit.ore.sig)
     ? `<div class="sig-hit job"><span class="sig-k">${fit.k}×</span><span class="sig-names"><b>${esc(fit.ore.label)}</b><span class="sig-job">${t("Auftrag", "contract")}</span><small>${de(fit.ore.sig, 0)} ${t("je Vorkommen", "per deposit")}</small></span></div>` : "";
-  const banner = fit ? `<div class="job-banner">✓ ${t(`Passt zum Auftrag: ${fit.k}× ${esc(fit.ore.label)}`, `Fits the contract: ${fit.k}× ${esc(fit.ore.label)}`)}</div>` : "";
+  const banner = fit ? `<div class="job-banner">✓ ${t(`Passt zum Auftrag: ${fit.k}× ${esc(fit.ore.label)}`, `Fits the contract: ${fit.k}× ${esc(fit.ore.label)}`)}${
+    fit.ore.job ? `<small>${esc(fit.ore.job)}</small>` : ""}</div>` : "";
   if (fit && v !== jobFlashed) {
     jobFlashed = v;
     jobSound();
@@ -2103,6 +2141,10 @@ $("#sig-auto").addEventListener("change", () => {
   ocrBeat = 0; clearTimeout(ocrTimer); ocrTick();
 });
 if ($("#sig-auto").checked) ocrTick();
+$("#c-ores").addEventListener("click", (e) => {
+  const b = e.target.closest(".ore-job-t");
+  if (b) { missionView = b.dataset.key; renderContract(); }
+});
 $("#sig-clear").addEventListener("click", () => { $("#sig-input").value = ""; renderSig(); $("#sig-input").focus(); });
 let resKey = null;
 function loadResources(hier) {
