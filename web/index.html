@@ -377,6 +377,37 @@
   .rock-comp .rock-bar { grid-column: 1 / -1; margin-top: 0; height: 2px; }
   .rock-comp span:last-of-type { font-variant-numeric: tabular-nums; color: var(--ink-2); }
   @keyframes sigflash { from { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent-glow); } to { box-shadow: none; } }
+  .brk { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: rgba(4, 18, 27, .55); }
+  .brk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .brk-src { font-size: 11px; color: var(--ink-2); }
+  .brk-in { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .brk-in label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-2); min-width: 0; }
+  .brk-in input { flex: 1; min-width: 0; width: 0; background: #04121b; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
+                  padding: 4px 6px; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .brk-in input:focus { outline: none; border-color: var(--accent); }
+  .brk-gauge { position: relative; height: 10px; margin: 10px 0 4px; background: var(--grid); border-radius: 5px; }
+  .brk-gauge i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--good); transition: width .3s; }
+  .brk-gauge .tight { position: absolute; top: -2px; bottom: -2px; left: 85%; right: 0; border-left: 1px dashed var(--ink-2); }
+  .brk[data-v="tight"] .brk-gauge i { background: var(--warning); }
+  .brk[data-v="no"] .brk-gauge i, .brk[data-v="never"] .brk-gauge i { background: var(--critical); }
+  .brk-verdict { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .brk-verdict b { font-size: 15px; font-weight: 600; }
+  .brk[data-v="ok"] .brk-verdict b { color: var(--good); }
+  .brk[data-v="tight"] .brk-verdict b { color: var(--warning); }
+  .brk[data-v="no"] .brk-verdict b, .brk[data-v="never"] .brk-verdict b { color: var(--critical); }
+  .brk-verdict span { font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .brk-tips { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font-size: 12px; color: var(--ink-2); }
+  .brk-tips li::before { content: "› "; color: var(--accent); }
+  .brk-tips li.good::before { content: "✓ "; color: var(--good); }
+  .brk-rig { margin: 8px 0 0; }
+  .brk-rig summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rig-head { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; align-items: center; margin-top: 6px; }
+  .rig-head > span { color: var(--ink-2); font-size: 11px; }
+  .rig-mods { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 4px; }
+  .brk-rig select { min-width: 0; width: 100%; background: rgba(0, 0, 0, .3); border: 1px solid var(--border); color: var(--ink); font: inherit; font-size: 12px; padding: 3px 4px; border-radius: 3px; }
+  .brk-rig select option { background: #04121b; }
+  .rig-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+  .rig-foot button { background: none; border: 1px solid var(--border); color: var(--ink-2); border-radius: 3px; padding: 2px 8px; font: inherit; font-size: 11px; cursor: pointer; }
   .sig-in { display: flex; gap: 6px; }
   .sig-in input { flex: 1; min-width: 0; background: #04121b; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
                   padding: 7px 10px; font: inherit; font-size: 16px; letter-spacing: .04em; }
@@ -1228,17 +1259,6 @@
       <div class="mine-row" id="mine-modes"></div>
       <div class="mine-row" id="mine-scan"></div>
       <div class="mine-row" id="mine-laser"></div>
-      <details class="mod-set" id="mine-mods" hidden>
-        <summary>Module benennen</summary>
-        <div class="mod-in">
-          <input list="mod-names" data-slot="0" placeholder="Slot 1" maxlength="24" aria-label="Modul 1">
-          <input list="mod-names" data-slot="1" placeholder="Slot 2" maxlength="24" aria-label="Modul 2">
-          <input list="mod-names" data-slot="2" placeholder="Slot 3" maxlength="24" aria-label="Modul 3">
-        </div>
-        <datalist id="mod-names"><option value="Brandt"><option value="Forel"><option value="Lifeline"><option value="Optimum">
-          <option value="Rime"><option value="Stampede"><option value="Surge"><option value="Torpid"></datalist>
-        <p class="mod-note">Das Spiel meldet die verbauten Module nicht. Trag ein, was in welchem Slot steckt – gilt für dieses Schiff.</p>
-      </details>
       <p class="pw-msg" id="mine-msg"></p>
       <div class="sig">
         <div class="sig-head">
@@ -1249,6 +1269,19 @@
         </div>
         <p class="sig-ocr" id="sig-ocr" data-k="sig-ocr" hidden></p>
         <div class="rock" id="rock" hidden></div>
+        <div class="brk" id="brk" hidden>
+          <div class="brk-head"><span class="section-k">Bruch-Rechner</span><span class="brk-src" id="brk-src"></span></div>
+          <div class="brk-in">
+            <label>Masse <input id="brk-mass" inputmode="numeric" autocomplete="off" placeholder="kg"></label>
+            <label>Widerstand <input id="brk-res" inputmode="decimal" autocomplete="off" placeholder="%"></label>
+          </div>
+          <div id="brk-out"></div>
+          <details class="mod-set brk-rig" id="brk-rig">
+            <summary id="brk-rig-sum">Laser &amp; Module</summary>
+            <div id="brk-rig-body"></div>
+            <p class="mod-note">Das Spiel meldet nicht, was verbaut ist. Vorbelegt mit der Werksausstattung; stell ein, was wirklich steckt – gilt für dieses Schiff. Die Modulnamen erscheinen auch auf den Modul-Tasten.</p>
+          </details>
+        </div>
         <div class="sig-in">
           <input id="sig-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Signatur vom Radar, z. B. 7770">
           <button type="button" id="sig-clear" title="Leeren">✕</button>
@@ -1349,8 +1382,9 @@ const EXACT = {
   "Neuer Schlüssel – sperrt alle bisherigen Geräte aus": "New key – locks out every device so far", "Schließen": "Close",
   "Nur Geräte, die den QR-Code gescannt haben, kommen hinein. Der Schlüssel steckt im Code; teile ihn nicht.": "Only devices that scanned the QR code get in. The key is inside the code; don't share it.",
   "Das Gerät muss im selben WLAN/Netz sein. Schalter am Tablet funktionieren wie am PC – das Spiel bleibt im Vordergrund, die Maus bleibt im Spiel.": "The device has to be in the same Wi-Fi/network. Switches on the tablet work like on the PC – the game stays in front, the mouse stays in the game.",
-  "Module benennen": "Name modules",
-  "Das Spiel meldet die verbauten Module nicht. Trag ein, was in welchem Slot steckt – gilt für dieses Schiff.": "The game does not report the fitted modules. Enter what sits in which slot – applies to this ship.",
+  "Bruch-Rechner": "Breakability", "Masse": "Mass", "Widerstand": "Resistance", "Laser & Module": "Lasers & modules",
+  "Das Spiel meldet nicht, was verbaut ist. Vorbelegt mit der Werksausstattung; stell ein, was wirklich steckt – gilt für dieses Schiff. Die Modulnamen erscheinen auch auf den Modul-Tasten.":
+  "The game does not report what is fitted. Preset with the stock loadout; set what is really fitted – applies to this ship. The module names also show on the module buttons.",
   "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
   "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
   "The telemetry does not report the cargo. Here are the actions for loading and unloading.",
@@ -2829,6 +2863,7 @@ function rockShow(k) {
       <div class="stat"><div class="k">${t("Instabilität", "Instability")}</div><div class="v">${k.inst == null ? "—" : de(k.inst, 2)}</div></div>
     </div>${comp ? `<ul class="rock-comp">${comp}</ul>` : ""}`;
   const key = `${k.mass}|${k.res}`;
+  if (key !== rockKey) brkRock(k);
   if (key !== rockKey) { if (rockKey) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } rockKey = key; }
 }
 function ocrTick() {
@@ -2853,6 +2888,203 @@ $("#c-ores").addEventListener("click", (e) => {
   const b = e.target.closest(".ore-job-t");
   if (b) { missionView = b.dataset.key; renderContract(); }
 });
+// ---- breakability calculator: can the fitted lasers crack this rock?
+// Community model (as in mort13's Breakability Chart): power needed = 0.2 × mass / (1 − resistance × resistance factor).
+// Lasers firing together add their power and multiply their resistance factors; module power factors multiply.
+// The game does not report the loadout: the rig starts from the ship's stock heads and the player corrects it.
+let mineStock = null, mineGear = null, mineGearAt = 0, brkSrc = "", brkSide = 0, rigFor = null;
+const brkUntil = [0, 0, 0]; // active modules of head 1 fired from the dashboard, running until
+const rigKey = () => `sc-mine-rig:${lastVehicle?.class_name || ""}`;
+function rigGet() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(rigKey())); } catch { r = null; }
+  if (r && Array.isArray(r.heads)) return r;
+  return { heads: (mineStock || []).map((h) => ({ laser: h.laser, mods: h.modules.slice() })), gadget: "", stock: true };
+}
+function rigSave(r) { delete r.stock; localStorage.setItem(rigKey(), JSON.stringify(r)); }
+const gearBy = (kind, cls) => (cls && mineGear?.[kind]?.find((x) => x.cls === cls)) || null;
+function rigNames() {
+  if (!mineGear || !lastVehicle?.class_name) return [];
+  const h = rigGet().heads[0];
+  const L = h && gearBy("lasers", h.laser);
+  return L ? [0, 1, 2].map((i) => (i < L.slots && gearBy("modules", h.mods[i])?.name) || "") : [];
+}
+function loadMineGear() {
+  if (mineGear || Date.now() - mineGearAt < 60000) return;
+  mineGearAt = Date.now();
+  fetch("/mining-gear").then((r) => r.json()).then((d) => {
+    if (!d.ok) return;
+    mineGear = d; rigFor = null;
+    brkShow();
+    if (lastVehicle) renderPower(lastVehicle); // module names on the buttons
+  }).catch(() => {});
+}
+function brkFired(i) {
+  const h = rigGet().heads[0], M = h && gearBy("modules", h.mods[i]);
+  if (M?.active) brkUntil[i] = Date.now() + (M.secs || 60) * 1000;
+  setTimeout(brkCalc, 50);
+}
+// one head: its power and resistance/instability factors with the modules that count right now
+function headStats(h, idx, allActive) {
+  const L = gearBy("lasers", h.laser);
+  if (!L) return null;
+  let power = L.max, res = 1 + (L.mods.resistance || 0) / 100, inst = 1 + (L.mods.laser_instability || 0) / 100;
+  const idle = [], running = [];
+  (h.mods || []).slice(0, L.slots).forEach((cls, i) => {
+    const M = gearBy("modules", cls);
+    if (!M) return;
+    const on = idx === 0 && brkUntil[i] > Date.now();
+    if (M.active && !on) idle.push(M.name);
+    if (M.active && !on && !allActive) return;
+    if (M.active && on) running.push(`${M.name} ${Math.ceil((brkUntil[i] - Date.now()) / 1000)} s`);
+    power *= M.power; res *= 1 + (M.mods.resistance || 0) / 100; inst *= 1 + (M.mods.laser_instability || 0) / 100;
+  });
+  return { name: L.name, power, res, inst, idle, running };
+}
+// fewest heads first, the best set of that size; none fits: the best set overall
+function crack(mass, resPct, heads, gadgetRes, scanHasLaser) {
+  const n = heads.length;
+  let best = null;
+  for (let k = 1; k <= n; k++) {
+    let bestK = null;
+    for (let m = 1; m < 1 << n; m++) {
+      const sub = [...Array(n).keys()].filter((i) => (m >> i) & 1);
+      if (sub.length !== k) continue;
+      const power = sub.reduce((s, i) => s + heads[i].power, 0);
+      // a coloured resistance in the scan already has the laser's modifiers in it
+      const rf = (scanHasLaser ? 1 : sub.reduce((f, i) => f * heads[i].res, 1)) * gadgetRes;
+      const e = Math.max(0, Math.min(1, (resPct / 100) * rf));
+      const need = e >= 1 ? Infinity : (0.2 * mass) / (1 - e);
+      const r = { sub, power, need, pct: need / power, rf, inst: sub.reduce((f, i) => f * heads[i].inst, 1) };
+      if (!bestK || r.pct < bestK.pct) bestK = r;
+    }
+    if (!best || bestK.pct < best.pct) best = bestK;
+    if (bestK.pct <= 1) return bestK;
+  }
+  return best;
+}
+const brkNum = (v) => {
+  let x = String(v || "").replace(/\s|kg|%/gi, "");
+  if (LANG === "en") x = x.replace(/,/g, ""); // 8,400 kg
+  else if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); // 8.400 kg, 35,5 %
+  else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, "");
+  const n = parseFloat(x);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+const pctTxt = (p) => (p === Infinity ? "∞" : `${de(Math.ceil(p * 100), 0)} %`);
+function brkCalc() {
+  const box = $("#brk");
+  if (box.hidden) return;
+  const out = $("#brk-out");
+  $("#brk-src").textContent = brkSrc === "scan" ? t("aus dem Scan", "from the scan") : brkSrc === "hand" ? t("von Hand", "typed in") : "";
+  if (!mineGear) { box.dataset.v = ""; out.innerHTML = `<p class="mod-note">${t("Laserdaten werden geladen …", "Loading laser data …")}</p>`; return; }
+  const rig = rigGet();
+  const heads = rig.heads.map((h, i) => headStats(h, i, false)).filter(Boolean);
+  const mass = brkNum($("#brk-mass").value), res = brkNum($("#brk-res").value);
+  if (!heads.length) { box.dataset.v = ""; out.innerHTML = `<p class="mod-note">${t("Kein Laser eingestellt.", "No laser set.")}</p>`; return; }
+  if (mass == null || res == null || !mass) {
+    box.dataset.v = "";
+    out.innerHTML = `<p class="mod-note">${t("Gestein scannen oder Masse und Widerstand eintragen.", "Scan a rock or type in mass and resistance.")}</p>`;
+    return;
+  }
+  const G = gearBy("gadgets", rig.gadget);
+  const gRes = 1 + (G?.mods.resistance || 0) / 100;
+  const scanHasLaser = brkSrc === "scan" && brkSide !== 0;
+  const r = crack(mass, res, heads, gRes, scanHasLaser);
+  const v = r.need === Infinity ? "never" : r.pct <= 0.85 ? "ok" : r.pct <= 1 ? "tight" : "no";
+  box.dataset.v = v;
+  const multi = heads.length > 1, k = r.sub.length;
+  const who = multi ? (k === 1 ? t("1 Laser", "1 laser") : t(`${k} Laser`, `${k} lasers`)) : "";
+  const head = v === "never" ? t("Nicht zu knacken", "Cannot be broken")
+    : v === "no" ? (multi ? t(`Auch mit ${k} Lasern zu schwach`, `Too weak even with ${k} lasers`) : t("Zu schwach", "Too weak"))
+    : `${v === "ok" ? t("Reicht", "Breaks") : t("Knapp", "Tight")}${who ? ` – ${who}${k > 1 ? t(" zusammen", " together") : ""}` : ""}`;
+  const side = v === "never" ? t("Widerstand ≥ 100 %", "resistance ≥ 100 %")
+    : v === "no" ? t(`braucht ${pctTxt(r.pct)}`, `needs ${pctTxt(r.pct)}`)
+    : t(`Laser auf ≥ ${pctTxt(r.pct)}`, `laser at ≥ ${pctTxt(r.pct)}`);
+  const tips = [];
+  const running = r.sub.flatMap((i) => heads[i].running);
+  if (running.length) tips.push(["good", t(`Läuft: ${running.join(", ")}`, `Running: ${running.join(", ")}`)]);
+  if (v !== "ok") {
+    // the active modules: what they would do if fired now
+    const idle = [...new Set(r.sub.flatMap((i) => heads[i].idle))];
+    if (idle.length) {
+      const all = rig.heads.map((h, i) => headStats(h, i, true)).filter(Boolean);
+      const a = crack(mass, res, all, gRes, scanHasLaser);
+      if (a.pct < r.pct) tips.push([a.pct <= 1 ? "good" : "", t(`Mit ${idle.join(" + ")} aktiv: ${pctTxt(a.pct)}`, `With ${idle.join(" + ")} active: ${pctTxt(a.pct)}`)]);
+    }
+    // a gadget on the rock that lowers its resistance
+    const tries = (mineGear.gadgets || []).filter((g) => (g.mods.resistance || 0) < 0 && g.cls !== rig.gadget)
+      .map((g) => ({ g, c: crack(mass, res, heads, 1 + g.mods.resistance / 100, scanHasLaser) }))
+      .filter((x) => x.c.pct < r.pct).sort((a, b) => a.c.pct - b.c.pct);
+    if (tries.length) tips.push([tries[0].c.pct <= 1 ? "good" : "", t(`Gadget ${tries[0].g.name} (${de(tries[0].g.mods.resistance, 0)} % Widerstand): ${pctTxt(tries[0].c.pct)}`,
+      `Gadget ${tries[0].g.name} (${de(tries[0].g.mods.resistance, 0)} % resistance): ${pctTxt(tries[0].c.pct)}`)]);
+  }
+  const instTxt = Math.abs(r.inst - 1) > 0.005 ? ` · ${t("Instabilität", "instability")} ${r.inst > 1 ? "+" : "−"}${de(Math.abs(r.inst - 1) * 100, 0)} %` : "";
+  tips.push(["", scanHasLaser
+    ? t("Widerstand im Scan ist farbig: der Laser ist schon eingerechnet", "Resistance in the scan is coloured: the laser is already in it") + instTxt
+    : t(`Widerstand ×${de(r.rf, 2)} durch Laser/Module`, `resistance ×${de(r.rf, 2)} from laser/modules`) + instTxt]);
+  const gauge = v === "never" ? 100 : Math.min(100, r.pct * 100);
+  out.innerHTML = `<div class="brk-gauge" title="${t("Anteil der Laserleistung, ab dem das Gestein bricht; ab der gestrichelten Linie wird es knapp", "Share of laser power the rock needs to break; past the dashed line it gets tight")}"><i style="width:${gauge}%"></i><span class="tight"></span></div>
+    <div class="brk-verdict"><b>${head}</b><span>${side}</span></div>
+    <div class="brk-verdict"><span>${t("benötigt", "needs")} ${r.need === Infinity ? "∞" : de(r.need, 0)} / ${de(r.power, 0)} ${t("Leistung", "power")}</span><span>${r.sub.map((i) => esc(heads[i].name)).join(" + ")}</span></div>
+    <ul class="brk-tips">${tips.map(([c, x]) => `<li class="${c}">${esc(x)}</li>`).join("")}</ul>`;
+}
+function rigBuild() {
+  const body = $("#brk-rig-body"), r = rigGet();
+  rigFor = rigKey();
+  if (!mineGear) { body.innerHTML = ""; return; }
+  const opt = (list, cur, none) => (none ? `<option value="">${esc(none)}</option>` : "") +
+    list.map((x) => `<option value="${esc(x.cls)}"${x.cls === cur ? " selected" : ""}>${esc(x.name)}${x.active ? t(" (aktiv)", " (active)") : ""}</option>`).join("");
+  body.innerHTML = r.heads.map((h, i) => {
+    const L = gearBy("lasers", h.laser), stock = gearBy("lasers", mineStock?.[i]?.laser);
+    const size = (stock || L)?.size;
+    const lasers = mineGear.lasers.filter((x) => size == null || x.size === size);
+    const slots = L?.slots || 0;
+    return `<div class="rig-head" data-h="${i}"><span>${t("Kopf", "Head")} ${i + 1}</span><select data-k="laser" aria-label="${t("Laser", "Laser")} ${i + 1}">${opt(lasers, h.laser)}</select>` +
+      (slots ? `<div class="rig-mods">${[...Array(slots).keys()].map((j) =>
+        `<select data-k="mod" data-j="${j}" aria-label="${t("Modul", "Module")} ${j + 1}">${opt(mineGear.modules, h.mods[j], t("– leer –", "– empty –"))}</select>`).join("")}</div>` : "") + "</div>";
+  }).join("") + `<div class="rig-head"><span>Gadget</span><select data-k="gadget" aria-label="Gadget">${opt(mineGear.gadgets, r.gadget, t("– keins –", "– none –"))}</select></div>
+    <div class="rig-foot"><span class="mod-note">${r.stock ? t("Werksausstattung", "Stock loadout") : t("Eigene Ausstattung", "Own loadout")}</span>
+    ${r.stock ? "" : `<button type="button" data-k="reset">${t("Zurück auf Werk", "Back to stock")}</button>`}</div>`;
+  $("#brk-rig-sum").textContent = r.heads.map((h) => {
+    const L = gearBy("lasers", h.laser);
+    const mods = (h.mods || []).slice(0, L?.slots || 0).map((c) => gearBy("modules", c)?.name).filter(Boolean);
+    return (L?.name || "?") + (mods.length ? ` · ${mods.join(", ")}` : "");
+  }).join(" | ") + (gearBy("gadgets", r.gadget) ? ` · ${gearBy("gadgets", r.gadget).name}` : "");
+}
+$("#brk-rig-body").addEventListener("change", (e) => {
+  const sel = e.target.closest("select");
+  if (!sel || !lastVehicle?.class_name) return;
+  const r = rigGet(), i = Number(sel.closest(".rig-head").dataset.h);
+  if (sel.dataset.k === "gadget") r.gadget = sel.value;
+  else if (sel.dataset.k === "laser") { r.heads[i].laser = sel.value; r.heads[i].mods = r.heads[i].mods.slice(0, gearBy("lasers", sel.value)?.slots || 0); }
+  else r.heads[i].mods[Number(sel.dataset.j)] = sel.value;
+  rigSave(r);
+  rigBuild(); brkCalc();
+  renderPower(lastVehicle);
+});
+$("#brk-rig-body").addEventListener("click", (e) => {
+  if (e.target.closest('[data-k="reset"]')) { localStorage.removeItem(rigKey()); rigBuild(); brkCalc(); renderPower(lastVehicle); }
+});
+function brkRock(k) {
+  if ([$("#brk-mass"), $("#brk-res")].includes(document.activeElement)) return; // typing: don't overwrite
+  $("#brk-mass").value = de(k.mass, 0);
+  $("#brk-res").value = de(k.res, 0);
+  brkSrc = "scan"; brkSide = k.side || 0;
+  brkCalc();
+}
+for (const id of ["#brk-mass", "#brk-res"]) $(id).addEventListener("input", () => { brkSrc = "hand"; brkSide = 0; brkCalc(); });
+let brkTick = 0;
+function brkShow() {
+  const box = $("#brk");
+  const has = !!lastVehicle?.class_name && (!!mineStock?.length || !!localStorage.getItem(rigKey()));
+  box.hidden = !has;
+  if (!has) return;
+  loadMineGear();
+  if (rigFor !== rigKey()) rigBuild();
+  // running modules count down; otherwise the figures only change with input
+  if (brkUntil.some((u) => u > Date.now()) || performance.now() - brkTick > 5000) { brkTick = performance.now(); brkCalc(); }
+}
 // ---- tablet access: the bridge serves the dashboard in the home network, only to devices with the key
 const ON_PC = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
 // opened from the QR code: the key is kept as a cookie now, so it leaves the address bar (and the history)
@@ -3025,12 +3257,14 @@ function loadPowerBudget(vs) {
   if (!vs) return;
   const key = vs.class_name || "";
   if (key === pbKey) return;
-  pbKey = key; pbData = null;
+  pbKey = key; pbData = null; mineStock = null;
   $("#pw-budget").hidden = true;
   if (!key) return;
   fetch(`/vehicle-power?${new URLSearchParams({ class: key })}`).then((r) => r.json()).then((d) => {
     if (pbKey !== key) return;
     pbData = d.found ? d : null;
+    mineStock = d.mining || null;
+    brkShow();
     if (pbData) buildLoadoutEditor(pbData, key);
     renderPowerBudget(vs);
   }).catch(() => { if (pbKey === key) pbKey = null; });
@@ -3153,25 +3387,12 @@ for (const c of CONTROLS) {
 }
 // the rail always in the same order, top to bottom
 for (const id of ["atc", "power", "engines", "gear", "vtol", "lights", "nv", "doors"]) $("#rail").appendChild(pwEls[id]);
-// mining module names per ship class (the game does not report them), shown on the module buttons
+// mining module names on the buttons: from the breakability calculator's rig (first head), else the old per-ship names
 const modKey = () => `sc-mine-mods:${lastVehicle?.class_name || lastVehicle?.name || ""}`;
-const modNames = () => { try { return JSON.parse(localStorage.getItem(modKey())) || []; } catch { return []; } };
+const modNames = () => { const r = rigNames(); if (r.some(Boolean)) return r;
+  try { return JSON.parse(localStorage.getItem(modKey())) || []; } catch { return []; } };
 const ctlLabel = (c) => { const m = /^m-mod(\d)$/.exec(c.id); return (m && modNames()[m[1] - 1]) || c.label; };
-let modFor = null;
-function renderMods() {
-  const box = $("#mine-mods");
-  box.hidden = !["m-mod1", "m-mod2", "m-mod3"].some((id) => !pwEls[id].hidden);
-  if (modFor === modKey()) return;
-  modFor = modKey();
-  const names = modNames();
-  box.querySelectorAll("input").forEach((i) => { i.value = names[i.dataset.slot] || ""; });
-}
-$("#mine-mods").addEventListener("input", (e) => {
-  if (!lastVehicle?.class_name && !lastVehicle?.name) return; // no ship, nothing to name
-  const names = [0, 1, 2].map((i) => $(`#mine-mods input[data-slot="${i}"]`).value.trim());
-  if (names.some(Boolean)) localStorage.setItem(modKey(), JSON.stringify(names)); else localStorage.removeItem(modKey());
-  renderPower(lastVehicle);
-});
+function renderMods() { brkShow(); }
 function pwMessage(text, cls = "", target = "#pw-msg") { const m = $(target); m.className = `pw-msg ${cls}`; m.textContent = text; }
 async function loadActions() {
   try {
@@ -3191,6 +3412,8 @@ async function pressControl(c) {
   b.dataset.from = String(cur);
   b.dataset.since = String(Date.now());
   pwMessage(`${ctlLabel(c)}: sende …`, "", c.msg);
+  const slot = /^m-mod(\d)$/.exec(c.id);
+  if (slot) brkFired(slot[1] - 1);
   try {
     const r = await (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" },
                                              body: JSON.stringify({ action }) })).json();

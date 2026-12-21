@@ -705,6 +705,7 @@ class VehiclePower:
             return {"found": False, "error": str(err)}
         power, cooling = data.get("power") or {}, data.get("cooling") or {}
         result = {"found": False}
+        mining = stock_mining(data.get("ports"))
         if power.get("generation_segments"):
             result = {
                 "found": True,
@@ -724,12 +725,104 @@ class VehiclePower:
                     if (p.get("equipped_item") or {}).get("type") in COMPONENT_TYPES
                 ],
             }
+        if mining:
+            result["mining"] = mining  # also for vehicles without power data
         with self._lock:
             self._cache[class_name] = result
         return result
 
 
 VEHICLE_POWER = VehiclePower()
+
+
+def stock_mining(ports) -> list[dict]:
+    """The mining laser heads a ship comes with, and the modules stuck in them (stock loadout)."""
+    heads: list[dict] = []
+
+    def walk(items) -> None:
+        for port in items or []:
+            item = port.get("equipped_item") or {}
+            if item.get("type") == "WeaponMining":
+                mods = [(q.get("equipped_item") or {}).get("class_name") for q in item.get("ports") or []]
+                heads.append({"port": port.get("name"), "laser": item.get("class_name"),
+                              "modules": [m for m in mods if m and m.startswith("Mining_Modules")]})
+                continue
+            walk(item.get("ports"))
+            walk(port.get("ports"))
+
+    walk(ports)
+    return heads
+
+
+class MiningGear:
+    """Mining lasers, modules and gadgets with their power and resistance modifiers, from the wiki.
+
+    The breakability calculator in the page needs them; the game does not say what is fitted, so
+    the page lets the player pick and starts from the ship's stock heads.
+    """
+
+    TTL = 12 * 3600
+
+    def __init__(self) -> None:
+        self._data: dict | None = None
+        self._at = 0.0
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _fetch(kind: str) -> list[dict]:
+        query = urllib.parse.urlencode({"filter[type]": kind, "page[size]": 200})
+        return (MissionLookup._get(f"https://api.star-citizen.wiki/api/items?{query}") or {}).get("data") or []
+
+    @staticmethod
+    def _mods(m) -> dict:
+        out = {}
+        for k, v in (m or {}).items() if isinstance(m, dict) else []:
+            try:
+                out[str(k)[:40]] = float(v)
+            except (TypeError, ValueError):
+                pass
+        return out
+
+    def get(self) -> dict:
+        with self._lock:
+            if self._data and time.time() - self._at < self.TTL:
+                return self._data
+        try:
+            lasers_raw, mods_raw, gadgets_raw = (self._fetch(k) for k in ("WeaponMining", "MiningModifier", "Gadget"))
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"ok": False, "error": str(err)}
+        test = re.compile(r"test", re.I)
+        lasers, modules, gadgets = [], [], []
+        for it in lasers_raw:
+            ml = it.get("mining_laser") or {}
+            power = ml.get("laser_power") or {}
+            if test.search(it.get("class_name") or "") or not power.get("max"):
+                continue
+            lasers.append({"cls": it["class_name"], "name": (it.get("name") or "").replace(" Mining Laser", ""),
+                           "size": it.get("size"), "min": power.get("min"), "max": power.get("max"),
+                           "slots": ml.get("module_slots") or 0, "mods": self._mods(ml.get("modifier_map"))})
+        for it in mods_raw:
+            mm = it.get("mining_modifier") or {}
+            mods = self._mods(mm.get("modifier_map"))
+            if not mm or (not mods and not mm.get("power_modifier")):
+                continue  # the generic "Mining Modules" item and the ROC's empty one change nothing
+            modules.append({"cls": it["class_name"], "name": (it.get("name") or "").replace(" Module", ""),
+                            "active": mm.get("type") == "Active", "power": 1 + float(mm.get("power_modifier") or 0),
+                            "uses": mm.get("charges"), "secs": mm.get("duration"), "mods": mods})
+        for it in gadgets_raw:
+            mm = it.get("mining_modifier") or {}
+            if not (it.get("class_name") or "").startswith("Mining_Gadget"):
+                continue  # the type also holds chess pieces
+            gadgets.append({"cls": it["class_name"], "name": it.get("name"), "mods": self._mods(mm.get("modifier_map"))})
+        for group in (lasers, modules, gadgets):
+            group.sort(key=lambda x: (x.get("size") or 0, x["name"] or ""))
+        data = {"ok": True, "lasers": lasers, "modules": modules, "gadgets": gadgets}
+        with self._lock:
+            self._data, self._at = data, time.time()
+        return data
+
+
+MINING_GEAR = MiningGear()
 
 
 # Actions the dashboard may trigger. Everything else (self destruct, eject, emotes ...) is refused,
@@ -2041,6 +2134,8 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             elif path == "/vehicle-power":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._json(VEHICLE_POWER.lookup(query.get("class", [""])[0][:80]))
+            elif path == "/mining-gear":
+                self._json(MINING_GEAR.get())
             elif path == "/faction-image":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._json(FACTION_IMAGES.lookup(query.get("name", [""])[0][:80]))

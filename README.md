@@ -23,7 +23,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
   - [Aufbau und Ansichten](#aufbau-und-ansichten)
   - [Auftrag](#auftrag)
   - [Energie & Steuerung](#energie--steuerung)
-  - [Abbau: Signatur-Rechner und Scan-Ergebnis](#abbau-signatur-rechner-und-scan-ergebnis)
+  - [Abbau: Signatur-Rechner, Scan-Ergebnis, Bruch-Rechner](#abbau-signatur-rechner-scan-ergebnis-bruch-rechner)
   - [Seiten anpassen, Sprache, Einheiten](#seiten-anpassen-sprache-einheiten)
   - [Tablet oder Handy](#tablet-oder-handy)
 - [Datenschutz](#datenschutz)
@@ -47,7 +47,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
 | **Bergung** | Schalter für Bergungsmodus, Kopf-Auswahl, Fraktur/Zerlegen, Modifikator, Strahlabstand, Gimbal, Traktorstrahl |
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
-| **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
+| **Abbau** | Mining-Schalter (die Modul-Tasten zeigen die Module, die im Bruch-Rechner je Schiff eingestellt sind), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität), Bruch-Rechner: reicht dein Laser für diesen Stein? |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
 | **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen und (außer bei der Rüstung) Bildern aus dem Wiki |
 | **Raffinerie** | deine Raffinerieaufträge: was wo abgegeben ist, Countdown bis fertig, Fertigmeldung des Spiels hakt ab |
@@ -213,7 +213,7 @@ Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eing
   gespeichert.
 - Die aktuelle Pip-Verteilung liefert die API nicht. Umverteilen geht nur im Spiel.
 
-### Abbau: Signatur-Rechner und Scan-Ergebnis
+### Abbau: Signatur-Rechner, Scan-Ergebnis, Bruch-Rechner
 
 **Signatur-Rechner.** Gib die Zahl ein, die beim Radar-Ping an einem Vorkommen steht. Das Dashboard rechnet aus,
 welches Erz in welcher Anzahl dahintersteckt, z. B. *7770 = 2× Agricium*.
@@ -268,6 +268,25 @@ Voraussetzungen für das Auto-Lesen:
 
 > Das Auto-Lesen ist mit nachgebauten Testbildern geprüft. Sieht das HUD in deinem Schiff anders aus und wird nichts
 > erkannt, zeigt die Statuszeile z. B. „Scan-Ergebnis halb gelesen“. Ein Screenshot davon hilft beim Anpassen.
+
+**Bruch-Rechner.** Sagt, ob deine Laser einen Stein knacken, und mit wie viel Prozent Laserleistung.
+- **Masse** und **Widerstand** kommen aus dem gelesenen Scan-Ergebnis. Ohne Auto-Lesen trägst du sie von Hand ein.
+- **Ergebnis:** „Reicht – Laser auf ≥ 57 %“ (grün), „Knapp“ (gelb, ab 85 % der Leistung), „Zu schwach – braucht 137 %“
+  (rot) oder „Nicht zu knacken“ (Widerstand 100 % und mehr). Der Balken zeigt den Anteil der Laserleistung.
+- **Mehrere Laserköpfe** (MOLE): Der Rechner nennt, wie viele Laser gemeinsam nötig sind („Reicht – 2 Laser zusammen“).
+- **Tipps**, wenn es nicht reicht: was die aktiven Module bringen würden („Mit Surge aktiv: 92 %“) und welches Gadget auf
+  dem Stein am meisten hilft („Gadget Sabir (−50 % Widerstand): 88 %“).
+- **Aktive Module:** Drückst du im Dashboard eine Modul-Taste, rechnet der Rechner das Modul für seine Laufzeit mit ein
+  („Läuft: Surge 15 s“). Was du im Spiel selbst auslöst, sieht er nicht.
+- **Laser & Module** (aufklappbar): Das Spiel meldet nicht, was verbaut ist. Vorbelegt ist die Werksausstattung des
+  Schiffs laut Star Citizen Wiki (Prospector: Arbor MH1, MOLE: 3× Arbor MH2, Golem: Pitman). Stell Laserkopf, Module und
+  Gadget ein; das gilt für dieses Schiff und landet auch auf den Modul-Tasten. „Zurück auf Werk“ löscht die eigene Einstellung.
+- Ist der Widerstand im Scan **farbig**, hat das Spiel den Laser schon eingerechnet; dann rechnet der Rechner ihn nicht
+  noch einmal drauf.
+
+> Die Rechnung ist eine Schätzung nach dem Modell der Community (wie im *Breakability Chart* von mort13):
+> benötigte Leistung = 0,2 × Masse ÷ (1 − Widerstand × Widerstandsfaktor). Laserleistung und Modifikatoren stammen aus
+> dem Star Citizen Wiki. Die Instabilität geht nicht ein; der Rechner zeigt nur, wie Laser und Module sie verändern.
 
 ### Seiten anpassen, Sprache, Einheiten
 
