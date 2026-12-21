@@ -15,6 +15,7 @@ variable, or passphrase.txt (next to this script; in the installed app under
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -968,6 +969,8 @@ class GameLog:
     ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
     NIL = "00000000-0000-0000-0000-000000000000"
     STAMP = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)[^>]*>\s?")
+    # "A Refinery Work Order has been Completed at Levski: " / "2 Refinery Work Orders have been Completed at ...: "
+    REFINED = re.compile(r'Added notification "(A|\d+) Refinery Work Orders? ha(?:s|ve) been Completed at (.+?):\s*"', re.I)
     NOTIF = re.compile(r'Added notification "(.*?)" \[\d+\] to queue\..*?MissionId: \[(' + ID + r')\], ObjectiveId: \[([^\]]*)\]', re.S)
     MARKER = re.compile(r"Creating objective marker: missionId \[(" + ID + r")\], generator name \[([^\]]*)\], "
                         r"contract \[([^\]]*)\], contractDefinitionId\[(" + ID + r")\]")
@@ -996,6 +999,7 @@ class GameLog:
 
     def _reset(self) -> None:
         self.missions: dict[str, dict] = {}
+        self.refined: list[dict] = []  # refinery work orders the game reported as finished: {at, loc, count}
         self.gear: dict[str, dict] = {}  # port -> item
         self.gear_at: str | None = None
         self._gear_last: str | None = None
@@ -1139,12 +1143,22 @@ class GameLog:
         self.gear[port] = {"port": port, "class": cls, "id": iid, "kind": kind, "children": children}
         self._gear_last, self.gear_at = port, ts
 
+    def refined_snapshot(self) -> list[dict]:
+        with self._lock:
+            return [dict(x) for x in self.refined]
+
     def gear_snapshot(self) -> dict:
         with self._lock:
             return {"found": self.path is not None, "at": self.gear_at,
                     "items": [{**it, "children": [dict(c) for c in it["children"]]} for it in self.gear.values()]}
 
     def _notification(self, text: str, ts: str) -> None:
+        r = self.REFINED.search(text)
+        if r:
+            n = 1 if r.group(1).upper() == "A" else int(r.group(1))
+            if not any(x["at"] == ts and x["loc"] == r.group(2).strip() for x in self.refined):
+                self.refined.append({"at": ts, "loc": r.group(2).strip(), "count": n})
+            return
         m = self.NOTIF.search(text)
         if not m or m.group(2) == self.NIL:
             return
@@ -1239,6 +1253,101 @@ class GameLog:
 
 
 GAME_LOG = GameLog()
+
+
+class Refinery:
+    """Refinery work orders. Handing one in is not written anywhere the dashboard can read, so the player
+    enters it (place, contents, the duration the terminal shows); the game's "Work Order has been Completed
+    at <place>" notification in Game.log then ticks it off. Kept in CONFIG_DIR/refinery.json, shared by
+    the PC and every tablet."""
+
+    FILE = "refinery.json"
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._path = CONFIG_DIR / self.FILE
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self.orders: list[dict] = [o for o in data.get("orders", []) if isinstance(o, dict) and o.get("id")]
+        self.used: list[str] = [str(k) for k in data.get("used", [])][-200:]  # completions already given to an order
+
+    def _save(self) -> None:
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            self._path.write_text(json.dumps({"orders": self.orders, "used": self.used[-200:]}, ensure_ascii=False, indent=1),
+                                  encoding="utf-8")
+        except OSError:
+            pass
+
+    @staticmethod
+    def _norm(loc: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", (loc or "").lower())
+
+    @staticmethod
+    def _ms(ts: str) -> int:
+        try:
+            return int(datetime.datetime.fromisoformat(ts.replace("Z", "+00:00")).replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        except ValueError:
+            return 0
+
+    def _match(self) -> list[dict]:
+        """Give each new completion from Game.log to the open orders at that place (the earliest due first).
+        Returns the completions no entered order fits."""
+        free, changed = [], False
+        for c in sorted(GAME_LOG.refined_snapshot(), key=lambda c: c["at"]):
+            key = f"{c['at']}|{c['loc']}"
+            at = self._ms(c["at"])
+            if key in self.used:
+                continue
+            here = sorted((o for o in self.orders if not o.get("done_at") and o["submitted"] <= at + 1000 and
+                           (self._norm(o["loc"]) in self._norm(c["loc"]) or self._norm(c["loc"]) in self._norm(o["loc"]))
+                           and self._norm(o["loc"])), key=lambda o: o["submitted"] + o["minutes"] * 60000)
+            left = c["count"]
+            for o in here[:left]:
+                o["done_at"], o["done_by"] = at, "log"
+                left -= 1
+                changed = True
+            if left < c["count"]:
+                self.used.append(key)
+                changed = True
+            if left > 0:
+                free.append({"at": at, "loc": c["loc"], "count": left})
+        if changed:
+            self._save()
+        return free
+
+    def get(self) -> dict:
+        with self._lock:
+            free = self._match()
+            return {"orders": [dict(o) for o in self.orders], "reported": free,
+                    "places": sorted({c["loc"] for c in GAME_LOG.refined_snapshot()} | {o["loc"] for o in self.orders if o.get("loc")})}
+
+    def change(self, body: dict) -> dict:
+        op = body.get("op")
+        with self._lock:
+            if op == "add":
+                loc, what = str(body.get("loc", "")).strip()[:80], str(body.get("what", "")).strip()[:160]
+                try:
+                    minutes = float(body.get("minutes", 0))
+                except (TypeError, ValueError):
+                    minutes = 0
+                if not loc or not 0 < minutes <= 14 * 24 * 60:
+                    return {"ok": False, "error": "Ort und Dauer angeben"}
+                now = int(time.time() * 1000)
+                self.orders.append({"id": f"{now:x}{len(self.orders)}", "loc": loc, "what": what, "minutes": round(minutes, 2),
+                                    "submitted": now, "done_at": None})
+                self.orders = self.orders[-60:]
+            elif op == "remove":
+                self.orders = [o for o in self.orders if o["id"] != body.get("id")]
+            else:
+                return {"ok": False, "error": "unbekannt"}
+            self._save()
+        return {"ok": True, **self.get()}
+
+
+REFINERY = Refinery()
 
 
 class ScanReader:
@@ -1948,6 +2057,8 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 self._json(GAME_LOG.snapshot())
             elif path == "/gear":
                 self._json(GAME_LOG.gear_snapshot())
+            elif path == "/refinery":
+                self._json(REFINERY.get())
             elif path == "/signatures":
                 self._json(SIGNATURES.get())
             elif path == "/actions":
@@ -1974,6 +2085,14 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 return
             if self.path == "/action":
                 self._action()
+                return
+            if self.path == "/refinery":
+                try:
+                    length = min(int(self.headers.get("Content-Length", 0)), 2048)
+                    body = json.loads(self.rfile.read(length) or b"{}")
+                except ValueError:
+                    body = {}
+                self._json(REFINERY.change(body if isinstance(body, dict) else {}))
                 return
             if self.path == "/scan-ocr":
                 # the PC, or a tablet with the key (it keeps Auto-Lesen running while the game is in front)

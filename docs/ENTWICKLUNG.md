@@ -108,6 +108,7 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /mission?…` | Missionsbeschreibung aus der Wiki API |
 | `GET /resources?…` | Rohstoffe eines Orts |
 | `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log`; dazu die in den letzten 24 h beendeten aus `logbackups/` (offene von dort nicht) |
+| `GET /refinery`, `POST /refinery` | Raffinerieaufträge (`CONFIG_DIR/refinery.json`): `{orders:[{id, loc, what, minutes, submitted, done_at}], reported:[{at, loc, count}], places}`. POST `{op:"add", loc, what, minutes}` oder `{op:"remove", id}`. Fertigmeldungen („Refinery Work Order(s) … Completed at <Ort>“) aus der `Game.log` gehen an die offenen Aufträge dieses Orts, früheste Fälligkeit zuerst; verbrauchte Meldungen merkt sich `used` |
 | `GET /gear` | Ausrüstung aus den `<AttachmentReceived>`-Zeilen der `Game.log`: `{found, at, items:[{port, class, id, kind, children}]}`. `Body_ItemPort` startet einen neuen Satz; dasselbe `id` an einem neuen Port ist ein Umstecken (Holster → Hand); Magazin/Modul/Optik hängen am zuletzt gemeldeten Gegenstand |
 | `GET /maker-logo?maker=&class=` | SVG-Logo des Herstellers aus dem deutschen Wiki (`Kategorie:Logo_(Unternehmen)`), Name aus der Telemetrie oder dem Klassen-Kürzel (`GRIN_…`); nur die URL, der Browser lädt das Bild (CDN erlaubt CORS, es wird per CSS-`mask` in Akzentfarbe gezeichnet) |
 | `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |

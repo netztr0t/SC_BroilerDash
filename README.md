@@ -50,6 +50,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
 | **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen und (außer bei der Rüstung) Bildern aus dem Wiki |
+| **Raffinerie** | deine Raffinerieaufträge: was wo abgegeben ist, Countdown bis fertig, Fertigmeldung des Spiels hakt ab |
 | **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
 | **Ereignisse, Verlauf** | Ereignisprotokoll, Tempo der letzten 60 s |
 
@@ -115,7 +116,7 @@ dann folgen drei Spalten:
 
 | Spalte | Inhalt |
 |---|---|
-| **Vor Ort** | Auftrag, Ausrüstung, Rohstoffe, Ereignisse |
+| **Vor Ort** | Auftrag, Ausrüstung, Raffinerie, Rohstoffe, Ereignisse |
 | **Schiff** | Energie & Steuerung, Flug (mit Schilden und Rumpf), Quantum, Systeme, Tempo-Verlauf |
 | **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
 
@@ -150,6 +151,15 @@ schreibt das Spiel, was angelegt wird. Die Kachel zeigt diesen Stand („Stand 1
 weggeworfene Waffen verschwinden erst beim nächsten Umziehen oder Spawn, weil das Spiel nur Angelegtes meldet.
 Munitionsstand und Zustand der Gegenstände stehen nirgends drin. Die Kachel ist auf der Seite *Zu Fuß* an und auf
 den Flug-Seiten aus (über *Seite anpassen* einschaltbar).
+
+**Raffinerie:** Das Abgeben eines Raffinerieauftrags schreibt das Spiel nirgends hin, wo das Dashboard es lesen kann.
+Trag ihn deshalb beim Abgeben unter *+ Auftrag eintragen* ein: Ort (dein Standort ist vorausgefüllt), Inhalt und
+die Dauer, die das Terminal zeigt (`4h 12m`, `1d 3h`, `4:12` oder Minuten). Das Dashboard zeigt dann Countdown und
+Fertig-Zeit. Meldet das Spiel „Refinery Work Order has been Completed at …“ (`Game.log`), wird der passende Auftrag
+an diesem Ort abgehakt (bei mehreren der, der am frühesten fällig ist); ist die Zeit um, gilt er auch ohne Meldung als
+fertig. Fertigmeldungen, zu denen kein Auftrag eingetragen ist, stehen darunter. Mit ✕ nimmst du einen abgeholten
+Auftrag aus der Liste. Die Liste liegt in der Bridge (`refinery.json`), PC und Tablets sehen also dieselbe. Die Kachel
+ist auf *Zu Fuß* und *Abbau* an.
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten

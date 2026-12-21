@@ -777,6 +777,34 @@
   .gear-pic img { width: 100%; height: 100%; object-fit: cover; }
   .gear-pic.none::before { content: ""; width: 18px; height: 18px; border: 1px dashed var(--ink-2); border-radius: 3px; opacity: .5; }
   .gear .note { color: var(--ink-2); font-size: 12px; }
+  /* refinery work orders */
+  .ref-list .note, .ref-note { color: var(--ink-2); font-size: 12px; margin: 0; }
+  .ref-row { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; align-items: center; padding: 6px 0 7px; border-bottom: 1px solid var(--border); }
+  .ref-row b { color: #fff; font-weight: 500; }
+  .ref-row small { display: block; color: var(--ink-2); font-size: 11px; }
+  .ref-st { text-align: right; white-space: nowrap; }
+  .ref-st .t { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .ref-row.ready .ref-st .t { color: var(--good); font-weight: 600; }
+  .ref-row.ready { background: linear-gradient(90deg, rgba(57, 217, 138, .10), transparent 70%); }
+  .ref-x { background: none; border: 1px solid var(--border); color: var(--ink-2); border-radius: 4px; padding: 2px 7px; cursor: pointer; }
+  .ref-x:hover { color: var(--ink); border-color: var(--accent); }
+  .ref-bar { grid-column: 1 / -1; height: 3px; background: rgba(var(--acc-rgb), .12); }
+  .ref-bar i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+  .ref-row.ready .ref-bar i { background: var(--good); }
+  .ref-rep { font-size: 11.5px; color: var(--ink-2); margin-top: 6px; }
+  .ref-rep b { color: var(--good); font-weight: 500; }
+  .ref-add { margin-top: 10px; font-size: 12px; }
+  .ref-add summary { cursor: pointer; color: var(--ink-2); list-style: none; }
+  .ref-add summary::before { content: "+ "; color: var(--accent); }
+  .ref-add summary::-webkit-details-marker { display: none; }
+  .ref-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 8px 0 6px; }
+  .ref-form label { display: grid; gap: 2px; color: var(--ink-2); font-size: 11px; }
+  .ref-form label:first-child { grid-column: 1 / -1; }
+  .ref-form input { min-width: 0; background: rgba(0, 0, 0, .3); border: 1px solid var(--border); color: var(--ink); font: inherit; font-size: 13px; padding: 5px 7px; border-radius: 3px; }
+  .ref-form input:focus { outline: none; border-color: var(--accent); }
+  .ref-form button { grid-column: 1 / -1; justify-self: start; background: rgba(var(--acc-rgb), .15); border: 1px solid var(--accent); color: var(--ink);
+                     font: inherit; padding: 5px 14px; cursor: pointer; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .ref-msg-err { color: var(--warning) !important; }
   .pw-grid, .pw-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .pw-row { margin-top: 8px; }
   .pw { display: flex; width: 92px; height: 92px; overflow: hidden; box-sizing: border-box; font: inherit; cursor: pointer; }
@@ -917,6 +945,7 @@
   <symbol id="i-stagger" viewBox="0 0 24 24"><path d="M3.5 7h9M3.5 12h13M3.5 17h6"/><circle cx="16" cy="7" r="1.3"/><circle cx="20" cy="12" r="1.3"/><circle cx="13" cy="17" r="1.3"/></symbol>
   <symbol id="i-leadlag" viewBox="0 0 24 24"><circle cx="9" cy="15" r="5"/><path d="M9 12.5v5M6.5 15h5"/><circle cx="18.5" cy="5.5" r="2"/><path d="M12.6 11.4 16.8 7.2" stroke-dasharray="1.5 1.5"/></symbol>
   <symbol id="i-hail" viewBox="0 0 24 24"><path d="M3.5 4.5h17v11H9.5l-4 4v-4h-2z"/><path d="M7.5 8.5h9M7.5 11.5h5"/></symbol>
+  <symbol id="i-refinery" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
   <symbol id="i-kit" viewBox="0 0 24 24"><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><rect x="4.5" y="7" width="15" height="13" rx="2"/><path d="M4.5 12.5h15M10 12.5v2h4v-2"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6l-3.5 4h11L14 9.5v-6"/><path d="M12 13.5V21"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
@@ -1055,6 +1084,20 @@
   <section class="card" id="card-gear" data-show="foot flight vehicle">
     <h2><span class="ttl"><svg class="ico"><use href="#i-kit"/></svg>Ausrüstung</span> <span class="sub" data-k="gear-at"></span></h2>
     <div class="gear" id="gear-body"><div class="note">—</div></div>
+  </section>
+  <section class="card" id="card-refinery" data-show="foot flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-refinery"/></svg>Raffinerie</span> <span class="sub" data-k="ref-sum"></span></h2>
+    <div class="ref-list" id="ref-list"><div class="note">—</div></div>
+    <details class="ref-add" id="ref-add"><summary>Auftrag eintragen</summary>
+      <div class="ref-form">
+        <label><span>Ort</span><input id="ref-loc" list="ref-places" maxlength="80" autocomplete="off"></label>
+        <label><span>Inhalt</span><input id="ref-what" maxlength="160" autocomplete="off"></label>
+        <label><span>Dauer</span><input id="ref-dur" maxlength="20" autocomplete="off"></label>
+        <button type="button" id="ref-save">Eintragen</button>
+      </div>
+      <datalist id="ref-places"></datalist>
+      <p class="ref-note" id="ref-msg">Dauer so, wie das Raffinerie-Terminal sie anzeigt. Die Fertigmeldung des Spiels hakt den Auftrag automatisch ab.</p>
+    </details>
   </section>
   <section class="card" id="card-res" data-show="foot flight vehicle">
     <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Rohstoffe</span> <span class="sub" data-k="res-loc"></span></h2>
@@ -1400,6 +1443,8 @@ const EXACT = {
   "Seite passend zur Situation wählen": "Pick the page that fits the situation", "Seiten": "Pages", "Schiffsfunktionen": "Ship functions",
   "Kacheln an der Titelleiste ziehen, um sie zu verschieben. Jede Seite wird in diesem Browser gespeichert – PC und jedes Tablet haben ihre eigene Anordnung.":
   "Drag tiles by their title bar to move them. Each page is saved in this browser – the PC and every tablet keep their own layout.",
+  "Raffinerie": "Refinery", "Auftrag eintragen": "Enter work order", "Inhalt": "Contents", "Dauer": "Duration", "Eintragen": "Enter",
+  "Dauer so, wie das Raffinerie-Terminal sie anzeigt. Die Fertigmeldung des Spiels hakt den Auftrag automatisch ab.": "Duration as the refinery terminal shows it. The game's completion notice ticks the order off by itself.",
   "Kacheln": "Tiles", "Ausrüstung": "Equipment", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance", "Restlicht": "Light amp", "Restlichtverstärkung (Light Amplification)": "Light amplification", "kein Schiff": "no ship", "umschalten": "toggle", "Das Spiel sendet für dieses Fahrzeug keine Daten.": "The game sends no data for this vehicle.",
   "Das Spiel sendet für dieses Fahrzeug keine Fahrdaten – Tempo, Zustand und Schalterstellungen fehlen. Die Tasten rechts schalten trotzdem um.":
   "The game sends no driving data for this vehicle – speed, condition and switch states are missing. The keys on the right still toggle.", "keine Daten": "no data", "n. v.": "n/a",
@@ -1793,9 +1838,9 @@ function updateMode(f) {
 // browser (localStorage), so the PC and every tablet have their own layout.
 const PAGES = ["foot", "combat", "mining", "salvage", "cargo"];
 const PAGE_CARD = { combat: "card-wpn", mining: "card-mining", salvage: "card-salvage", cargo: "card-cargo" };
-const PAGE_OFF = { foot: [], combat: ["card-mining", "card-salvage", "card-cargo", "card-res", "card-gear"],
-  mining: ["card-salvage", "card-cargo", "card-wpn", "card-gear"], salvage: ["card-mining", "card-cargo", "card-wpn", "card-res", "card-gear"],
-  cargo: ["card-mining", "card-salvage", "card-wpn", "card-res", "card-gear"] };
+const PAGE_OFF = { foot: [], combat: ["card-mining", "card-salvage", "card-cargo", "card-res", "card-gear", "card-refinery"],
+  mining: ["card-salvage", "card-cargo", "card-wpn", "card-gear"], salvage: ["card-mining", "card-cargo", "card-wpn", "card-res", "card-gear", "card-refinery"],
+  cargo: ["card-mining", "card-salvage", "card-wpn", "card-res", "card-gear", "card-refinery"] };
 const LAYOUT_KEY = "sc-layout-cols"; // the one arrangement of older versions: the start for every page
 const pageKey = (p) => `sc-page:${p}`;
 const mainEl = document.querySelector("main");
@@ -2062,6 +2107,7 @@ function gearSlot(port) {
   return [armor ? t(...armor) : ""];
 }
 let gearData = null;
+let locHier = []; // where the player is (system ... station), for the refinery form
 function renderGear() {
   const box = $("#gear-body");
   if (!gearData) return;
@@ -2107,6 +2153,98 @@ function pollGear() {
 }
 pollGear();
 setInterval(pollGear, 5000);
+// ------------------------------------------------- refinery work orders
+// Handing in a work order leaves no trace the dashboard can read, so it is entered here (place, contents,
+// duration from the terminal). The game's "Work Order has been Completed at <place>" (Game.log) ticks it off.
+let refData = null, refReady = null;
+// "4h 12m", "1d 3h", "4:12", "4:12:30", "90" (minutes) -> minutes
+function parseDur(text) {
+  const s = String(text || "").trim().toLowerCase().replace(",", ".");
+  if (!s) return 0;
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  const c = /^(\d+):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
+  if (c) return Number(c[1]) * 60 + Number(c[2]) + Number(c[3] || 0) / 60;
+  let min = 0, hit = false;
+  for (const [, n, u] of s.matchAll(/(\d+(?:\.\d+)?)\s*(d|t|h|std|m|min|s|sek)?/g)) {
+    if (!u) continue;
+    hit = true;
+    min += Number(n) * ({ d: 1440, t: 1440, h: 60, std: 60, m: 1, min: 1, s: 1 / 60, sek: 1 / 60 }[u]);
+  }
+  return hit ? min : 0;
+}
+function fmtLeft(ms) {
+  const m = Math.ceil(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d ? `${d} d ${h} h` : h ? `${h} h ${mm} min` : `${mm} min`;
+}
+function fmtWhen(ms) {
+  const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
+  const hm = d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+  return today ? hm : `${d.toLocaleDateString(LOCALE, { weekday: "short" })} ${hm}`;
+}
+function renderRefinery() {
+  if (!refData) return;
+  const now = Date.now();
+  const rows = refData.orders.map((o) => {
+    const end = o.submitted + o.minutes * 60000, ready = !!o.done_at || now >= end;
+    return { o, end, ready };
+  }).sort((a, b) => (b.ready - a.ready) || a.end - b.end);
+  const html = rows.map(({ o, end, ready }) => {
+    const pctDone = ready ? 100 : Math.max(0, Math.min(100, (now - o.submitted) / (end - o.submitted) * 100));
+    const st = o.done_at ? t("fertig ✓", "done ✓") : ready ? t("fertig (laut Zeit)", "done (by time)") : t(`noch ${fmtLeft(end - now)}`, `${fmtLeft(end - now)} left`);
+    const when = o.done_at ? t(`gemeldet ${fmtWhen(o.done_at)}`, `reported ${fmtWhen(o.done_at)}`) : `${t("fertig", "done")} ${fmtWhen(end)}`;
+    return `<div class="ref-row${ready ? " ready" : ""}"><div><b>${esc(o.what || t("Auftrag", "Work order"))}</b>` +
+      `<small>${esc(o.loc)} · ${esc(t("abgegeben", "handed in"))} ${esc(fmtWhen(o.submitted))}</small></div>` +
+      `<div class="ref-st"><span class="t">${esc(st)}</span><small>${esc(when)}</small></div>` +
+      `<button type="button" class="ref-x" data-id="${esc(o.id)}" title="${esc(t("Abgeholt – aus der Liste nehmen", "Collected – remove from the list"))}">✕</button>` +
+      `<div class="ref-bar"><i style="width:${pctDone.toFixed(1)}%"></i></div></div>`;
+  });
+  const rep = (refData.reported || []).filter((r) => now - r.at < 48 * 3600000).sort((a, b) => b.at - a.at).slice(0, 4)
+    .map((r) => `<div class="ref-rep"><b>✓</b> ${esc(t("Fertigmeldung ohne Eintrag:", "Finished, not entered:"))} ${esc(r.loc)}${r.count > 1 ? ` · ${r.count}×` : ""} · ${esc(fmtWhen(r.at))}</div>`);
+  const out = (html.length || rep.length ? html.join("") + rep.join("")
+    : `<div class="note">${esc(t("Keine Raffinerieaufträge eingetragen.", "No refinery work orders entered."))}</div>`);
+  const box = $("#ref-list");
+  if (box._html !== out) { box._html = out; box.innerHTML = out; }
+  const nReady = rows.filter((r) => r.ready).length, nRun = rows.length - nReady;
+  set("ref-sum", rows.length ? [nRun ? t(nRun === 1 ? "1 läuft" : `${nRun} laufen`, `${nRun} running`) : "", nReady ? t(`${nReady} fertig`, `${nReady} done`) : ""].filter(Boolean).join(" · ") : "");
+  // a work order that just became ready: a short chime (if sound is on)
+  const readyIds = new Set(rows.filter((r) => r.ready).map((r) => r.o.id));
+  if (refReady && [...readyIds].some((id) => !refReady.has(id))) tone([[880, 0], [1320, 0.14]], "sine", 0.1, 0.18);
+  refReady = readyIds;
+  $("#ref-places").replaceChildren(...[...new Set([...(refData.places || []), ...locHier.slice().reverse()])].map((p) => Object.assign(document.createElement("option"), { value: p })));
+}
+function pollRefinery() {
+  fetch("/refinery").then((r) => r.json()).then((d) => { refData = d; renderRefinery(); }).catch(() => {});
+}
+pollRefinery();
+setInterval(pollRefinery, 10000);
+setInterval(renderRefinery, 30000);
+function refPost(body) {
+  return fetch("/refinery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then((r) => r.json()).then((d) => { if (d.orders) { refData = d; renderRefinery(); } return d; });
+}
+$("#ref-list").addEventListener("click", (e) => {
+  const b = e.target.closest(".ref-x");
+  if (b) refPost({ op: "remove", id: b.dataset.id }).catch(() => {});
+});
+$("#ref-add").addEventListener("toggle", () => {
+  if ($("#ref-add").open && !$("#ref-loc").value) $("#ref-loc").value = locHier[locHier.length - 1] || "";
+});
+$("#ref-what").placeholder = t("z. B. Quantainium, Agricium", "e.g. Quantainium, Agricium");
+$("#ref-dur").placeholder = t("z. B. 4h 12m", "e.g. 4h 12m");
+$("#ref-save").addEventListener("click", () => {
+  const minutes = parseDur($("#ref-dur").value), loc = $("#ref-loc").value.trim(), msg = $("#ref-msg");
+  if (!loc || !minutes) {
+    msg.textContent = t("Ort und Dauer angeben (z. B. 4h 12m).", "Enter place and duration (e.g. 4h 12m).");
+    msg.classList.add("ref-msg-err");
+    return;
+  }
+  refPost({ op: "add", loc, what: $("#ref-what").value.trim(), minutes }).then((d) => {
+    if (!d.ok) { msg.textContent = d.error || "Fehler"; msg.classList.add("ref-msg-err"); return; }
+    msg.classList.remove("ref-msg-err");
+    msg.textContent = t(`Eingetragen: fertig ${fmtWhen(Date.now() + minutes * 60000)}.`, `Entered: done ${fmtWhen(Date.now() + minutes * 60000)}.`);
+    $("#ref-what").value = ""; $("#ref-dur").value = "";
+  }).catch(() => { msg.textContent = t("Bridge nicht erreichbar.", "Bridge not reachable."); msg.classList.add("ref-msg-err"); });
+});
 const normTitle = (t) => (t || "").toLowerCase().replace(/\[[^\]]*\]|\d+\s*xp/g, "").replace(/[^a-z0-9äöüß]+/g, "");
 const LOG_STATE = { completed: ["abgeschlossen", "completed"], abandoned: ["abgebrochen", "abandoned"], failed: ["fehlgeschlagen", "failed"],
                     deactivate: ["beendet", "ended"], withdrawn: ["zurückgezogen", "withdrawn"] };
@@ -3246,6 +3384,7 @@ function render(f) {
   const cs = num(st?.crime_stat);
   set("crime", ok(cs) ? String(cs) : "—");
   flag("crime-flag", cs >= 3 ? "critical" : cs >= 1 ? "warning" : "none", cs >= 1 ? "▲ gesucht" : "");
+  locHier = hier;
   set("loc-local", hier.length ? hier[hier.length - 1] : "—");
   set("loc-path", hier.length > 1 ? hier.slice(0, -1).join(" › ") : "");
   set("loc-zone", st?.location?.armistice_zone ? "Waffenstillstand" : "");
