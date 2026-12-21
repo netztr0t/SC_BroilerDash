@@ -133,7 +133,7 @@ z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen we
 *Situation* unter die anderen Spalten.
 
 **Schalterleiste:** Rechts am Rand stehen immer, von oben nach unten, **ATC** (Lande-/Startfreigabe), **Energie**,
-**Triebwerke**, **Fahrwerk**, **VTOL**, **Licht**, **Restlicht** (Light Amplification) und **Türen** – mit großem Symbol und dem Zustand darunter. Die
+**Triebwerke**, **Fahrwerk**, **VTOL**, **Licht**, **Restlicht** (Light Amplification) und **Türen** – mit großem Symbol und dem Zustand darunter. Das Symbol zeigt den Zustand mit: Fahrwerk aus- oder eingefahren, Türen offen oder zu, Licht mit oder ohne Strahl, Schloss offen oder zu, durchgestrichen für „aus“. Alle Schalter im Dashboard sind gleich große Tasten. Die
 Leiste bleibt beim Scrollen stehen und gilt für alle Seiten. Ohne Schiff („kein Schiff“) oder wenn das Schiff etwas
 nicht hat („n. v.“, z. B. VTOL), ist der Schalter ausgegraut. Sitzt du am Steuer eines Fahrzeugs, für das das Spiel keine Daten sendet (z. B. Greycat UTV), erkennt das Dashboard
 das Fahrzeug am Sitz und zeigt Name und Bild. Die Tasten senden dann die Umschalt-Aktionen des Spiels („umschalten“),

@@ -184,6 +184,21 @@
   .veh-img figcaption { position: absolute; right: 8px; bottom: 5px; z-index: 1; font-size: 10px; letter-spacing: .04em; }
   .veh-img figcaption a { color: var(--ink-2); text-decoration: none; }
   .veh-img figcaption a:hover { color: var(--ink); text-decoration: underline; }
+  /* flight card: picture on the left half, speed and values beside it */
+  #card-flight .body:has(> .veh-img:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: stretch; }
+  #card-flight .body > .nodata-note { grid-column: 1 / -1; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .veh-img { margin: 0; aspect-ratio: auto; min-height: 120px; }
+  #card-flight.nodata .body { display: block; }
+  #card-flight.nodata .veh-img { aspect-ratio: 16 / 7; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .hero { margin: 0 0 8px; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .hero .num { font-size: 38px; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .stats { gap: 7px 10px; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .stat .k { font-size: 10px; }
+  #card-flight .body:has(> .veh-img:not([hidden])) .stat .v { font-size: 14.5px; }
+  @media (max-width: 520px) {
+    #card-flight .body:has(> .veh-img:not([hidden])) { display: block; }
+    #card-flight .body .veh-img { aspect-ratio: 16 / 7; margin: 0 0 10px; }
+  }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
   .card.wide { grid-column: span 2; }
   @media (max-width: 720px) { .card.wide { grid-column: auto; } }
@@ -865,6 +880,31 @@
   <symbol id="i-vtol" viewBox="0 0 24 24"><path d="M12 6v12M8.5 9.5 12 6l3.5 3.5M8.5 14.5 12 18l3.5-3.5"/><path d="M3.5 3h17M3.5 21h17"/></symbol>
   <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21.5V2.5h12v19"/><path d="M3.5 21.5h17"/><path d="M12 2.5v19"/><path d="M9.5 12h0.01M14.5 12h0.01"/></symbol>
   <symbol id="i-nv" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v1.5M4.5 4.5l1 1M19.5 4.5l-1 1"/></symbol>
+  <symbol id="i-power-off" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 5.8a8 8 0 1 0 10 0" stroke-dasharray="2.5 2"/><path d="M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-thrust-off" viewBox="0 0 24 24"><path d="M8 3h8l-1 6H9z"/><path d="M9 9 7 13h10l-2-4"/><path d="M9 17.5h6" stroke-dasharray="1.5 1.5"/></symbol>
+  <symbol id="i-shield-off" viewBox="0 0 24 24"><path d="M12 2.5 20 5.5v6c0 4.8-3.4 8.6-8 10-4.6-1.4-8-5.2-8-10v-6z" stroke-dasharray="2.5 2"/><path d="M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-weapons-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" stroke-dasharray="2.5 2"/><circle cx="12" cy="12" r="1.2"/><path d="M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-light-off" viewBox="0 0 24 24"><path d="M3.5 8h5a4 4 0 0 1 0 8h-5z"/><path d="M15 12h6" stroke-dasharray="1.5 2"/></symbol>
+  <symbol id="i-nv-off" viewBox="0 0 24 24"><path d="M2.5 11s3.5 5 9.5 5 9.5-5 9.5-5"/><path d="M5.5 14.2 4 16.5M12 16v2.8M18.5 14.2l1.5 2.3"/></symbol>
+  <symbol id="i-gear-up" viewBox="0 0 24 24"><path d="M3 3.5h18"/><path d="M5.5 3.5v6.5h13V3.5"/><circle cx="12" cy="7" r="1.8"/><path d="M12 20.5v-6M9 17.5l3-3 3 3"/></symbol>
+  <symbol id="i-vtol-off" viewBox="0 0 24 24"><path d="M3.5 12h15M15 8.5l3.5 3.5-3.5 3.5"/><path d="M3.5 3h17M3.5 21h17" stroke-dasharray="2 2"/></symbol>
+  <symbol id="i-door-open" viewBox="0 0 24 24"><path d="M6 21.5V2.5h12v19"/><path d="M3.5 21.5h17"/><path d="M18 2.5 11.5 5v17l6.5-.5" fill="currentColor" fill-opacity=".25"/><path d="M13.5 12.5h0.01"/></symbol>
+  <symbol id="i-lock-open" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 7.6-1.8"/><path d="M12 14.5v3"/></symbol>
+  <symbol id="i-focus-dn" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2 20.5 20.5M7.5 10.5h6"/></symbol>
+  <symbol id="i-focus-up" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2 20.5 20.5M7.5 10.5h6M10.5 7.5v6"/></symbol>
+  <symbol id="i-heads" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="3.2" fill="currentColor"/><circle cx="17.5" cy="12" r="3.2" fill="currentColor"/><path d="M9.7 12h4.6"/></symbol>
+  <symbol id="i-head-l" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="3.2" fill="currentColor"/><circle cx="17.5" cy="12" r="3.2" stroke-dasharray="2 1.6"/><path d="M9.7 12h4.6"/></symbol>
+  <symbol id="i-head-r" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="3.2" stroke-dasharray="2 1.6"/><circle cx="17.5" cy="12" r="3.2" fill="currentColor"/><path d="M9.7 12h4.6"/></symbol>
+  <symbol id="i-fracture" viewBox="0 0 24 24"><path d="M13 2.5 9 10.5h5L10 21.5"/><path d="M4 6l3 2M20 18l-3-2"/></symbol>
+  <symbol id="i-disint" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="14" y="5" width="4" height="4"/><rect x="5" y="14.5" width="4" height="4"/><rect x="15" y="15" width="2.2" height="2.2"/></symbol>
+  <symbol id="i-space-dn" viewBox="0 0 24 24"><path d="M4 5v14M20 5v14"/><path d="M6.5 12h3.5M17.5 12H14M8.5 10l1.5 2-1.5 2M15.5 10 14 12l1.5 2"/></symbol>
+  <symbol id="i-space-up" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M14 12h5M10 12H5M17.5 10l1.5 2-1.5 2M6.5 10 5 12l1.5 2"/></symbol>
+  <symbol id="i-axis" viewBox="0 0 24 24"><path d="M12 3.5v17M3.5 12h17"/><path d="M16 4.5a8.5 8.5 0 0 1 3.5 4"/><path d="M19.8 5.2v3.6h-3.6"/></symbol>
+  <symbol id="i-gimbal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.5" ry="8.5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+  <symbol id="i-center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></symbol>
+  <symbol id="i-stagger" viewBox="0 0 24 24"><path d="M3.5 7h9M3.5 12h13M3.5 17h6"/><circle cx="16" cy="7" r="1.3"/><circle cx="20" cy="12" r="1.3"/><circle cx="13" cy="17" r="1.3"/></symbol>
+  <symbol id="i-leadlag" viewBox="0 0 24 24"><circle cx="9" cy="15" r="5"/><path d="M9 12.5v5M6.5 15h5"/><circle cx="18.5" cy="5.5" r="2"/><path d="M12.6 11.4 16.8 7.2" stroke-dasharray="1.5 1.5"/></symbol>
+  <symbol id="i-hail" viewBox="0 0 24 24"><path d="M3.5 4.5h17v11H9.5l-4 4v-4h-2z"/><path d="M7.5 8.5h9M7.5 11.5h5"/></symbol>
   <symbol id="i-kit" viewBox="0 0 24 24"><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><rect x="4.5" y="7" width="15" height="13" rx="2"/><path d="M4.5 12.5h15M10 12.5v2h4v-2"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6l-3.5 4h11L14 9.5v-6"/><path d="M12 13.5V21"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
@@ -1040,6 +1080,7 @@
     <div class="body">
       <p class="nodata-note">Das Spiel sendet für dieses Fahrzeug keine Fahrdaten – Tempo, Zustand und Schalterstellungen fehlen. Die Tasten rechts schalten trotzdem um.</p>
       <figure class="veh-img" id="veh-img" hidden><img alt="" referrerpolicy="no-referrer"><figcaption><a target="_blank" rel="noopener noreferrer">Bild: starcitizen.tools</a></figcaption></figure>
+      <div class="flight-info">
       <div class="hero"><span class="num" data-k="speed">—</span><button type="button" class="unit" id="speed-unit" data-k="speed-unit" title="Einheit umschalten: km/h ↔ m/s">km/h</button></div>
       <div class="stats">
         <div class="stat" data-modes="flight"><div class="k">Höhe</div><div class="v" data-k="alt">—</div></div>
@@ -1054,6 +1095,7 @@
         <div class="stat" data-modes="vehicle"><div class="k">Licht</div><div class="v" data-k="lights">—</div></div>
         <div class="stat" data-modes="vehicle"><div class="k">Türen</div><div class="v" data-k="doors">—</div></div>
         <div class="stat" data-modes="vehicle"><div class="k">Rumpf</div><div class="v" data-k="hull-short">—</div></div>
+      </div>
       </div>
     </div>
   </section>
@@ -2875,28 +2917,28 @@ const vtolOn = (vs) => { const g = enumName(vs?.flight?.state?.vtol, "VEHICLE_CO
 const doorsOpen = (vs) => { const d = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_"); return d ? d === "OPENED" : undefined; };
 const doorsLocked = (vs) => { const d = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_"); return d ? d === "LOCKED" : undefined; };
 const CONTROLS = [
-  { id: "power", rail: true, tog: "v_power_toggle", icon: "i-power", label: "Energie", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
-  { id: "engines", rail: true, tog: "v_power_toggle_thrusters", icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
-  { id: "shields", big: true, icon: "i-shield", label: "Schilde", state: (vs) => vs?.power?.shield_generators, on: "v_power_set_shields_on", off: "v_power_set_shields_off" },
-  { id: "weapons", big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
+  { id: "power", icons: ["i-power-off", "i-power"], rail: true, tog: "v_power_toggle", icon: "i-power", label: "Energie", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
+  { id: "engines", icons: ["i-thrust-off", "i-thrust"], rail: true, tog: "v_power_toggle_thrusters", icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
+  { id: "shields", icons: ["i-shield-off", "i-shield"], big: true, icon: "i-shield", label: "Schilde", state: (vs) => vs?.power?.shield_generators, on: "v_power_set_shields_on", off: "v_power_set_shields_off" },
+  { id: "weapons", icons: ["i-weapons-off", "i-weapons"], big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
   { id: "ready", icon: "i-ready", label: "Flugbereit", once: "v_flightready" },
-  { id: "lights", rail: true, tog: "v_lights", icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
-  { id: "nv", rail: true, tog: "v_light_amplification_toggle", icon: "i-nv", label: "Restlicht", title: "Restlichtverstärkung (Light Amplification)",
+  { id: "lights", icons: ["i-light-off", "i-light"], rail: true, tog: "v_lights", icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
+  { id: "nv", icons: ["i-nv-off", "i-nv"], rail: true, tog: "v_light_amplification_toggle", icon: "i-nv", label: "Restlicht", title: "Restlichtverstärkung (Light Amplification)",
     state: (vs) => (vs?.flight?.settings ? !!vs.flight.settings.flight_light_amplification : undefined),
     on: "v_light_amplification_on", off: "v_light_amplification_off" },
-  { id: "gear", rail: true, tog: "v_toggle_landing_system", icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
-  { id: "vtol", rail: true, tog: "v_vtol_toggle", icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
-  { id: "doors", rail: true, tog: "v_toggle_all_doors", icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
+  { id: "gear", icons: ["i-gear-up", "i-gear"], rail: true, tog: "v_toggle_landing_system", icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
+  { id: "vtol", icons: ["i-vtol-off", "i-vtol"], rail: true, tog: "v_vtol_toggle", icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
+  { id: "doors", icons: ["i-door", "i-door-open"], rail: true, tog: "v_toggle_all_doors", icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
   { id: "qt", icon: "i-quantum", label: "Quantum", once: "v_toggle_qdrive_engagement", word: "ein/aus" },
   { id: "ping", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
-  { id: "lock", icon: "i-lock", label: "Schloss", state: doorsLocked, on: "v_lock_all_doors", off: "v_unlock_all_doors", words: ["offen", "verriegelt"] },
+  { id: "lock", icons: ["i-lock-open", "i-lock"], icon: "i-lock", label: "Schloss", state: doorsLocked, on: "v_lock_all_doors", off: "v_unlock_all_doors", words: ["offen", "verriegelt"] },
   // mining card (box = where the button goes, msg = where its answer is shown)
   { id: "m-flight", box: "#mine-modes", msg: "#mine-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
   { id: "m-scanmode", box: "#mine-modes", msg: "#mine-msg", icon: "i-scan", label: "Scanmodus", once: "v_set_scan_mode", word: "wechseln", opmode: "SCANNING" },
   { id: "m-minemode", box: "#mine-modes", msg: "#mine-msg", icon: "i-ore", label: "Miningmodus", once: "v_set_mining_mode", word: "wechseln", opmode: "MINING" },
   { id: "m-scan", box: "#mine-scan", msg: "#mine-msg", icon: "i-scan", label: "Scan", once: "v_scanning_trigger_scan", word: "auslösen" },
-  { id: "m-focus-dn", box: "#mine-scan", msg: "#mine-msg", label: "Fokus −", once: "v_dec_scan_focus_level", word: "Stufe" },
-  { id: "m-focus-up", box: "#mine-scan", msg: "#mine-msg", label: "Fokus +", once: "v_inc_scan_focus_level", word: "Stufe" },
+  { id: "m-focus-dn", box: "#mine-scan", msg: "#mine-msg", icon: "i-focus-dn", label: "Fokus −", once: "v_dec_scan_focus_level", word: "Stufe" },
+  { id: "m-focus-up", box: "#mine-scan", msg: "#mine-msg", icon: "i-focus-up", label: "Fokus +", once: "v_inc_scan_focus_level", word: "Stufe" },
   { id: "m-ping", box: "#mine-scan", msg: "#mine-msg", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
   { id: "m-laser", box: "#mine-laser", msg: "#mine-msg", icon: "i-laser", label: "Lasertyp", once: "v_toggle_mining_laser_type", word: "wechseln" },
   { id: "m-mod1", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 1", once: "v_mining_use_consumable1", word: "aktivieren" },
@@ -2908,31 +2950,31 @@ const CONTROLS = [
   // salvage
   { id: "s-flight", box: "#salv-modes", msg: "#salv-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
   { id: "s-mode", box: "#salv-modes", msg: "#salv-msg", icon: "i-salvage", label: "Bergungsmodus", once: "v_set_salvage_mode", word: "wechseln", opmode: "SALVAGE" },
-  { id: "s-all", box: "#salv-heads", msg: "#salv-msg", label: "Alle Köpfe", once: "v_salvage_focus_all_heads", word: "wählen" },
-  { id: "s-left", box: "#salv-heads", msg: "#salv-msg", label: "Kopf links", once: "v_salvage_focus_left", word: "wählen" },
-  { id: "s-right", box: "#salv-heads", msg: "#salv-msg", label: "Kopf rechts", once: "v_salvage_focus_right", word: "wählen" },
-  { id: "s-frac", box: "#salv-heads", msg: "#salv-msg", label: "Fraktur", once: "v_salvage_focus_fracture", word: "Werkzeug" },
-  { id: "s-disint", box: "#salv-heads", msg: "#salv-msg", label: "Zerlegen", once: "v_salvage_focus_disintegrate", word: "Werkzeug" },
+  { id: "s-all", box: "#salv-heads", msg: "#salv-msg", icon: "i-heads", label: "Alle Köpfe", once: "v_salvage_focus_all_heads", word: "wählen" },
+  { id: "s-left", box: "#salv-heads", msg: "#salv-msg", icon: "i-head-l", label: "Kopf links", once: "v_salvage_focus_left", word: "wählen" },
+  { id: "s-right", box: "#salv-heads", msg: "#salv-msg", icon: "i-head-r", label: "Kopf rechts", once: "v_salvage_focus_right", word: "wählen" },
+  { id: "s-frac", box: "#salv-heads", msg: "#salv-msg", icon: "i-fracture", label: "Fraktur", once: "v_salvage_focus_fracture", word: "Werkzeug" },
+  { id: "s-disint", box: "#salv-heads", msg: "#salv-msg", icon: "i-disint", label: "Zerlegen", once: "v_salvage_focus_disintegrate", word: "Werkzeug" },
   { id: "s-mod", box: "#salv-beam", msg: "#salv-msg", icon: "i-module", label: "Modifikator", once: "v_salvage_cycle_modifiers_focused", word: "wechseln" },
-  { id: "s-sp-dn", box: "#salv-beam", msg: "#salv-msg", label: "Abstand −", once: "v_salvage_decrease_beam_spacing", word: "Strahlen" },
-  { id: "s-sp-up", box: "#salv-beam", msg: "#salv-msg", label: "Abstand +", once: "v_salvage_increase_beam_spacing", word: "Strahlen" },
-  { id: "s-axis", box: "#salv-beam", msg: "#salv-msg", label: "Achse", once: "v_salvage_toggle_beam_spacing_axis", word: "drehen" },
-  { id: "s-gimbal", box: "#salv-beam", msg: "#salv-msg", label: "Gimbal", once: "v_salvage_toggle_gimbal_mode", word: "umschalten" },
-  { id: "s-center", box: "#salv-beam", msg: "#salv-msg", label: "Gimbal", once: "v_salvage_reset_gimbal", word: "zentrieren" },
+  { id: "s-sp-dn", box: "#salv-beam", msg: "#salv-msg", icon: "i-space-dn", label: "Abstand −", once: "v_salvage_decrease_beam_spacing", word: "Strahlen" },
+  { id: "s-sp-up", box: "#salv-beam", msg: "#salv-msg", icon: "i-space-up", label: "Abstand +", once: "v_salvage_increase_beam_spacing", word: "Strahlen" },
+  { id: "s-axis", box: "#salv-beam", msg: "#salv-msg", icon: "i-axis", label: "Achse", once: "v_salvage_toggle_beam_spacing_axis", word: "drehen" },
+  { id: "s-gimbal", box: "#salv-beam", msg: "#salv-msg", icon: "i-gimbal", label: "Gimbal", once: "v_salvage_toggle_gimbal_mode", word: "umschalten" },
+  { id: "s-center", box: "#salv-beam", msg: "#salv-msg", icon: "i-center", label: "Gimbal", once: "v_salvage_reset_gimbal", word: "zentrieren" },
   { id: "s-tr-dn", box: "#salv-tractor", msg: "#salv-msg", icon: "i-tractor", label: "Traktor −", once: "tractor_beam_vehicle_decrease_distance", word: "näher" },
   { id: "s-tr-up", box: "#salv-tractor", msg: "#salv-msg", icon: "i-tractor", label: "Traktor +", once: "tractor_beam_vehicle_increase_distance", word: "weiter" },
   // combat
   { id: "w-guns", box: "#wpn-ctl", msg: "#wpn-msg", icon: "i-weapons", label: "Waffenmodus", once: "v_set_guns_mode", word: "wechseln", opmode: "COMBAT" },
   { id: "w-flight", box: "#wpn-ctl", msg: "#wpn-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
-  { id: "w-gimbal", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Gimbal", once: "v_weapon_gimbals_state_toggle", word: "fest/frei" },
-  { id: "w-stagger", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Staffelfeuer", once: "v_weapon_staggered_fire_toggle", word: "an/aus" },
-  { id: "w-leadlag", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Lead/Lag", once: "v_weapon_pip_toggle_lead_lag", word: "umschalten" },
-  { id: "w-hail", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Funkruf", once: "v_target_hail", word: "an Ziel" },
+  { id: "w-gimbal", box: "#wpn-ctl2", msg: "#wpn-msg", icon: "i-gimbal", label: "Gimbal", once: "v_weapon_gimbals_state_toggle", word: "fest/frei" },
+  { id: "w-stagger", box: "#wpn-ctl2", msg: "#wpn-msg", icon: "i-stagger", label: "Staffelfeuer", once: "v_weapon_staggered_fire_toggle", word: "an/aus" },
+  { id: "w-leadlag", box: "#wpn-ctl2", msg: "#wpn-msg", icon: "i-leadlag", label: "Lead/Lag", once: "v_weapon_pip_toggle_lead_lag", word: "umschalten" },
+  { id: "w-hail", box: "#wpn-ctl2", msg: "#wpn-msg", icon: "i-hail", label: "Funkruf", once: "v_target_hail", word: "an Ziel" },
   // cargo
   { id: "k-load", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-cargo", label: "Ladebereich", once: "v_atc_loading_area_request", word: "bei ATC anfragen", wide: true },
   { id: "k-dock", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-dock", label: "Andocken", once: "v_toggle_docking_request", word: "anfragen" },
-  { id: "k-open", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_open_all_doors", word: "öffnen" },
-  { id: "k-close", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_close_all_doors", word: "schließen" },
+  { id: "k-open", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-door-open", label: "Türen", once: "v_open_all_doors", word: "öffnen" },
+  { id: "k-close", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-door", label: "Türen", once: "v_close_all_doors", word: "schließen" },
   { id: "k-jettison", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-jettison", label: "Abwerfen", title: "Flüchtige Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
 ];
@@ -3001,6 +3043,11 @@ async function pressControl(c) {
     b.classList.remove("pending");
   }
 }
+// a switch with state shows it in its picture (gear out/in, doors open/shut, ...)
+function ctlIcon(b, id) {
+  const u = b.querySelector(".ico use");
+  if (u && u.getAttribute("href") !== `#${id}`) u.setAttribute("href", `#${id}`);
+}
 function renderPower(vs) {
   lastVehicle = vs;
   for (const c of CONTROLS) {
@@ -3015,6 +3062,7 @@ function renderPower(vs) {
       b.disabled = !ok2;
       const cls = (ok2 ? "pw rb" : "pw rb na") + (b.classList.contains("pending") ? " pending" : "");
       if (b.className !== cls) b.className = cls;
+      if (c.icons) ctlIcon(b, c.icon); // state unknown: the plain picture
       const word = !ok2 ? "n. v." : c.once ? c.word || "auslösen" : "umschalten";
       const stEl = b.querySelector(".st");
       if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
@@ -3025,6 +3073,7 @@ function renderPower(vs) {
       b.disabled = !usable;
       if (!usable) {
         const cls = "pw rb na", word = !vs ? (mode === "vehicle" ? "keine Daten" : "kein Schiff") : "n. v.";
+        if (c.icons) ctlIcon(b, c.icon);
         if (b.className !== cls) b.className = cls;
         const stEl = b.querySelector(".st");
         if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
@@ -3041,6 +3090,7 @@ function renderPower(vs) {
       (c.danger ? " danger" : "") + (c.opmode && opMode === c.opmode ? " on" : "");
     const want = cls + (b.classList.contains("pending") ? " pending" : "");
     if (b.className !== want) b.className = want;
+    if (c.icons) ctlIcon(b, c.icons[st ? 1 : 0]);
     const name = ctlLabel(c);
     // a named module: its name on the button, the slot below it
     const word = name !== c.label ? t(`Slot ${c.id.slice(-1)} · aktivieren`, `slot ${c.id.slice(-1)} · activate`)
