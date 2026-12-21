@@ -48,7 +48,8 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
-| **Standort, Ereignisse, Verlauf** | Ort, Jurisdiktion, aUEC, CrimeStat, Umgebung (Temperatur, Strahlung, Atemluft, Schwerkraft, Druck), Ereignisprotokoll, Tempo der letzten 60 s |
+| **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
+| **Ereignisse, Verlauf** | Ereignisprotokoll, Tempo der letzten 60 s |
 
 <table>
 <tr>
@@ -104,12 +105,14 @@ Scannen, Abbau, zu Fuß, Bodenfahrzeug).
 
 ### Aufbau und Ansichten
 
-Was immer gleich ist, steht oben in der **Kopfzeile**: Pilot mit den Vitalwerten, Ort, Zone, aUEC, CrimeStat.
+Was immer gleich ist, steht oben in der **Kopfzeile**: links der Pilot mit den Vitalwerten, rechts der Standort mit
+Umgebung, Jurisdiktion, aUEC und CrimeStat. Ab etwa 1440 px Breite ist das eine Zeile, darunter rückt der Standort in
+eine zweite.
 Darunter folgen drei Spalten:
 
 | Spalte | Inhalt |
 |---|---|
-| **Vor Ort** | Auftrag, Standort mit Umgebung, Rohstoffe, Ereignisse |
+| **Vor Ort** | Auftrag, Rohstoffe, Ereignisse |
 | **Schiff** | Energie & Steuerung, Flug, Schilde & Rumpf, Quantum, Systeme, Tempo-Verlauf |
 | **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
 
@@ -130,7 +133,7 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
 | **Flug** | an der Steuerung eines Raumschiffs | alle drei Spalten |
 | **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | Vor Ort, Fahrzeug (Tempo, Licht, Türen, Zustand) |
 | **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vor Ort; Abbau, wenn es hier Handabbau gibt; Waffen, wenn vorhanden |
-| **Menü** | Hauptmenü, Laden | Auftrag, Standort, Ereignisse |
+| **Menü** | Hauptmenü, Laden | Auftrag, Ereignisse |
 
 ![Zu Fuß](docs/bilder/dashboard-zu-fuss.webp)
 

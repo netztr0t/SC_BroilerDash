@@ -74,7 +74,8 @@ Zwei Aufträge wechseln sich ab, damit Auftragswechsel und Revisionen getestet w
 ## Layout
 
 Die Seite hat drei feste Spalten (`<div class="col">` in `main`): `local` (Vor Ort), `ship` (Schiff), `situ`
-(Situation). Die Vitalwerte stehen in der Kopfzeile (`#vbar`).
+(Situation). Die Kopfzeile trägt links Pilot und Vitalwerte (`#vit`), rechts den
+Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Standort-Kachel gibt es nicht mehr.
 
 - `data-show` an einer Kachel nennt die Ansichten (`foot`, `flight`, `vehicle`, `idle`), in denen sie erscheint.
   Ein `?` dahinter heißt: nur, wenn es passt. Das entscheidet `render()`, z. B. Abbau nur für Mining-Schiffe

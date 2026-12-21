@@ -59,7 +59,52 @@
   .vit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; }
   header { column-gap: 11px; }
   header .hdr-item .v { max-width: 22ch; }
-  .vit.absent { opacity: .35; }
+  .vit.absent, .hdr-loc.absent { opacity: .35; }
+  /* pilot left, location right; each a two-line block so both fit one row */
+  header { flex-wrap: nowrap; padding-top: 8px; padding-bottom: 8px; }
+  .hdr-brand { display: grid; gap: 5px; flex: none; }
+  .hdr-status { display: flex; gap: 6px; align-items: center; }
+  .hdr-status #conn-detail:empty { display: none; }
+  .hdr-pilot { display: grid; gap: 4px; padding-left: 14px; border-left: 1px solid var(--border); min-width: 0; flex: none; }
+  .hdr-who { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .hdr-who .k, .hdr-money .k { font-size: 10px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .14em; }
+  .hdr-who b { color: #fff; font-size: 15px; font-weight: 600; }
+  .hdr-money { display: grid; gap: 4px; flex: none; }
+  .hdr-money > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .hdr-money b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .loco { margin-left: 8px; color: var(--ink-2); white-space: nowrap; }
+  .loco .ico { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; color: var(--accent); }
+  .hdr-where .zone-chip { margin-right: 8px; }
+  /* in the header a warning only colours the value (the text is in the tooltip) */
+  .env .flag { display: none !important; }
+  .env .vi:has(.flag[data-s="warning"]) :is(b, .ico) { color: var(--warning); }
+  .env .vi:has(.flag[data-s="serious"]) :is(b, .ico) { color: var(--serious); }
+  .env .vi:has(.flag[data-s="critical"]) :is(b, .ico) { color: var(--critical); }
+  header { padding-left: 16px; padding-right: 14px; column-gap: 14px; }
+  .env { gap: 2px 9px; }
+  .hdr-loc { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px 12px; }
+  .hdr-place { flex: 0 1 auto; overflow: hidden; }
+  .env { flex-wrap: nowrap; }
+  @media (max-width: 1360px) { header, .hdr-loc, .env { flex-wrap: wrap; } }
+  .hdr-loc { display: flex; align-items: center; margin-left: auto; min-width: 0; justify-content: flex-end; }
+  .hdr-place { display: grid; gap: 3px; justify-items: end; min-width: 0; text-align: right; }
+  .hdr-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; color: var(--ink-2); font-size: 12px; }
+  .hdr-where [data-k="loc-path"]:not(:empty)::after { content: " › "; }
+  .hdr-where b { color: #fff; font-size: 15px; font-weight: 600; }
+  .env { display: flex; justify-content: flex-end; align-items: center; }
+  .env .vi .ico { width: 15px; height: 15px; }
+  .env .vi b { font-size: 12.5px; }
+  .env .flag { margin-left: 2px; }
+  .zone-chip:empty { display: none; }
+  .zone-chip { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px;
+               border: 1px solid var(--good); color: var(--good); border-radius: 2px; }
+  header .faction { margin: 0; padding: 4px 10px 4px 6px; gap: 8px; }
+  header .faction-img { flex: 0 0 34px; height: 34px; }
+  header .faction-img img { max-width: 34px; max-height: 34px; }
+  header .faction:not(.logo) .faction-img img { width: 34px; height: 34px; }
+  header .faction-txt b { font-size: 13px; white-space: nowrap; }
+  header .faction-txt small { font-size: 9.5px; }
+  .faction:not([hidden]) ~ .juris-item { display: none; } /* the badge already names it */
   .vi { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .vi[hidden] { display: none; }
   .vi .ico { width: 17px; height: 17px; color: var(--accent); }
@@ -703,6 +748,12 @@
   <symbol id="i-o2" viewBox="0 0 24 24"><circle cx="9" cy="11" r="5.5"/><path d="M15.5 15.2c.3-1 2.9-1 2.9.4 0 1.3-2.9 2.4-2.9 4.2h3.1"/></symbol>
   <symbol id="i-food" viewBox="0 0 24 24"><path d="M6.5 3v6.5a2 2 0 0 0 4 0V3M8.5 3v18"/><path d="M17 21V3c-2.2 1.2-3.2 4.3-3.2 8.5H17"/></symbol>
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5s6 6.6 6 11.1a6 6 0 0 1-12 0C6 10.1 12 3.5 12 3.5z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M7 4.8a2 2 0 0 1 4 0v9.4a4 4 0 1 1-4 0z"/><path d="M15 6h6M15 10h5M15 14h4"/></symbol>
+  <symbol id="i-rad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M10.5 9.6 7 3.6a9.5 9.5 0 0 1 10 0l-3.5 6M14.8 12.6h6.9a9.5 9.5 0 0 1-5 8.6l-3.4-6M9.2 12.6H2.3a9.5 9.5 0 0 0 5 8.6l3.4-6"/></symbol>
+  <symbol id="i-atmo" viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></symbol>
+  <symbol id="i-grav" viewBox="0 0 24 24"><path d="M12 3v13M7 11.5l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-press" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.5-5.5"/><circle cx="12" cy="17" r="1"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.2" r="1.8"/><path d="M12.5 7.5 10.5 14l-3 7M11.6 10.5l-3.6 2M12.3 8.5l3.2 3.2 3 .5M10.7 14l3.6 3 .7 4"/></symbol>
   <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 4.8a2 2 0 0 1 4 0v9.4a4 4 0 1 1-4 0z"/><path d="M12 9.5v7"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 8 2.2C20 15.3 12 20 12 20z"/><path d="M5 12h4l1.5-2.5 2 5 1.5-2.5H19"/></symbol>
   <symbol id="i-cargo" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
@@ -712,12 +763,16 @@
   <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.4"/><path d="M12 12l6-6"/><path d="M5 12a7 7 0 1 0 7-7"/><path d="M8.5 12a3.5 3.5 0 1 0 3.5-3.5"/></symbol>
 </svg>
 <header>
-  <h1><svg class="ico"><use href="#i-logo"/></svg>SC Telemetrie</h1>
-  <span class="pill" id="conn" data-s="none"><span class="dot"></span><span id="conn-text">Starte …</span></span>
-  <span id="mode" title="Ansicht wechselt automatisch"><svg class="ico"><use id="mode-ico" href="#i-menu"/></svg><span id="mode-text">—</span></span>
-  <span id="conn-detail"></span>
-  <span class="spacer"></span>
-  <div class="hdr-item"><span class="k" data-k="role">Pilot</span><span class="v" data-k="player">—</span></div>
+  <div class="hdr-brand">
+    <h1><svg class="ico"><use href="#i-logo"/></svg>SC Telemetrie</h1>
+    <div class="hdr-status">
+      <span class="pill" id="conn" data-s="none"><span class="dot"></span><span id="conn-text">Starte …</span></span>
+      <span id="mode" title="Ansicht wechselt automatisch"><svg class="ico"><use id="mode-ico" href="#i-menu"/></svg><span id="mode-text">—</span></span>
+      <span id="conn-detail"></span>
+    </div>
+  </div>
+  <div class="hdr-pilot">
+  <div class="hdr-who"><span class="k" data-k="role">Pilot</span><b data-k="player">—</b></div>
   <div class="vit" id="vit">
     <span class="vi" id="v-health" title="Gesundheit"><svg class="ico"><use href="#i-health"/></svg><b>—</b></span>
     <span class="vi" id="v-oxygen" title="Sauerstoff"><svg class="ico"><use href="#i-o2"/></svg><b>—</b></span>
@@ -727,10 +782,30 @@
     <span class="vi" id="v-pulse" title="Puls"><svg class="ico"><use href="#i-pulse"/></svg><b>—</b></span>
     <span class="vi" id="v-intox" title="Zustand" hidden><b>—</b></span>
   </div>
-  <div class="hdr-item"><span class="k">Ort</span><span class="v" data-k="location">—</span></div>
-  <div class="hdr-item"><span class="k">Zone</span><span class="v"><span data-k="zone">—</span><span class="flag" data-k="zone-flag"></span></span></div>
-  <div class="hdr-item"><span class="k">aUEC</span><span class="v" data-k="uec">—</span></div>
-  <div class="hdr-item"><span class="k">CrimeStat</span><span class="v"><span data-k="crime">—</span><span class="flag" data-k="crime-flag"></span></span></div>
+  </div>
+  <span class="spacer"></span>
+  <!-- where you are: right-aligned; this replaces the former location card -->
+  <div class="hdr-loc" id="hdr-loc">
+    <div class="hdr-place">
+      <div class="hdr-where" data-k="loc-where-t"><span class="zone-chip" data-k="loc-zone"></span><span data-k="loc-path"></span><b data-k="loc-local">—</b><span class="loco" title="Bewegung"><svg class="ico"><use href="#i-walk"/></svg><span data-k="loc-loco">—</span></span></div>
+      <div class="env">
+        <span class="vi" title="Außentemp."><svg class="ico"><use href="#i-ext"/></svg><b data-k="ext">—</b><span class="flag" data-k="ext-flag"></span></span>
+        <span class="vi" title="Strahlung"><svg class="ico"><use href="#i-rad"/></svg><b data-k="rad">—</b><span class="flag" data-k="rad-flag"></span></span>
+        <span class="vi" title="Atmosphäre"><svg class="ico"><use href="#i-atmo"/></svg><b data-k="breath">—</b><span class="flag" data-k="breath-flag"></span></span>
+        <span class="vi" title="Schwerkraft"><svg class="ico"><use href="#i-grav"/></svg><b data-k="grav">—</b></span>
+        <span class="vi" title="Druck"><svg class="ico"><use href="#i-press"/></svg><b data-k="press">—</b></span>
+      </div>
+    </div>
+    <a class="faction" id="faction" target="_blank" rel="noopener noreferrer" hidden>
+      <span class="faction-img"><img alt="" referrerpolicy="no-referrer"></span>
+      <span class="faction-txt"><small>Jurisdiktion</small><b></b></span>
+    </a>
+    <div class="hdr-item juris-item"><span class="k">Jurisdiktion</span><span class="v" data-k="loc-juris">—</span></div>
+    <div class="hdr-money">
+      <div><span class="k">aUEC</span><b data-k="uec">—</b></div>
+      <div><span class="k">CrimeStat</span><b><span data-k="crime">—</span><span class="flag" data-k="crime-flag"></span></b></div>
+    </div>
+  </div>
   <div class="lang" role="group" aria-label="Sprache / Language">
     <button type="button" data-lang="de" title="Deutsch"><svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></button>
     <button type="button" data-lang="en" title="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-c"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#uk-c)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button>
@@ -778,31 +853,6 @@
         <dt>Endet</dt><dd data-k="c-ends">—</dd>
       </dl>
       <div class="c-wiki" id="c-wiki" hidden></div>
-    </div>
-  </section>
-  <section class="card" id="card-location" data-show="foot flight vehicle idle">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-planet"/></svg>Standort</span> <span class="sub" data-k="loc-zone">—</span></h2>
-    <p class="absent-note">Kein lokaler Spieler.</p>
-    <div class="body">
-      <p class="path"><b data-k="loc-local">—</b><span data-k="loc-path">—</span></p>
-      <a class="faction" id="faction" target="_blank" rel="noopener noreferrer" hidden>
-        <span class="faction-img"><img alt="" referrerpolicy="no-referrer"></span>
-        <span class="faction-txt"><small>Jurisdiktion</small><b></b><em>Bild: starcitizen.tools</em></span>
-      </a>
-      <dl class="kv">
-        <dt class="juris-row">Jurisdiktion</dt><dd class="juris-row" data-k="loc-juris">—</dd>
-        <dt>Bewegung</dt><dd data-k="loc-loco">—</dd>
-        <dt>aUEC</dt><dd data-k="loc-uec">—</dd>
-        <dt>CrimeStat</dt><dd data-k="loc-crime">—</dd>
-      </dl>
-      <div class="section-k">Umgebung</div>
-      <div class="stats">
-        <div class="stat"><div class="k">Außentemp.</div><div class="v"><span data-k="ext">—</span><span class="flag" data-k="ext-flag"></span></div></div>
-        <div class="stat"><div class="k">Strahlung</div><div class="v"><span data-k="rad">—</span><span class="flag" data-k="rad-flag"></span></div></div>
-        <div class="stat"><div class="k">Atmosphäre</div><div class="v"><span data-k="breath">—</span><span class="flag" data-k="breath-flag"></span></div></div>
-        <div class="stat"><div class="k">Schwerkraft</div><div class="v" data-k="grav">—</div></div>
-        <div class="stat"><div class="k">Druck</div><div class="v" data-k="press">—</div></div>
-      </div>
     </div>
   </section>
   <section class="card" id="card-res" data-show="foot flight vehicle">
@@ -2582,13 +2632,7 @@ function render(f) {
   const st = a?.state;
   set("player", st?.player_name || "—");
   const hier = (st?.location?.hierarchy || []).map((l) => (l.display_name || "").trim()).filter(Boolean);
-  set("location", hier.length ? hier.slice(-2).join(" › ") : "—");
-  keyEls.location.title = hier.join(" › ");
-  if (st?.location) {
-    const armistice = !!st.location.armistice_zone;
-    set("zone", armistice ? "Waffenstillstand" : (st.location.jurisdiction?.display_name || "Offen"));
-    flag("zone-flag", "none");
-  } else set("zone", "—");
+  keyEls["loc-where-t"].title = hier.join(" › ");
   const uec = num(st?.uec_balance);
   set("uec", uec ? de(uec, 0) : "—");
   const cs = num(st?.crime_stat);
@@ -2596,13 +2640,11 @@ function render(f) {
   flag("crime-flag", cs >= 3 ? "critical" : cs >= 1 ? "warning" : "none", cs >= 1 ? "▲ gesucht" : "");
   set("loc-local", hier.length ? hier[hier.length - 1] : "—");
   set("loc-path", hier.length > 1 ? hier.slice(0, -1).join(" › ") : "");
-  set("loc-zone", st?.location?.armistice_zone ? "Waffenstillstandszone" : "");
+  set("loc-zone", st?.location?.armistice_zone ? "Waffenstillstand" : "");
   set("loc-juris", st?.location?.jurisdiction?.display_name || "—");
   if (st) loadFaction(st.location?.jurisdiction?.display_name);
   set("loc-loco", LOCO[enumName(st?.locomotion, "ACTOR_LOCOMOTION_STATE_")] || "—");
-  set("loc-uec", uec ? de(uec, 0) : "—");
-  set("loc-crime", ok(cs) ? String(cs) : "—");
-  card("card-location", !!a);
+  $("#hdr-loc").classList.toggle("absent", !a);
   if (hier.length) loadResources(hier);
   set("role", ROLE[enumName(st?.crew_role, "ACTOR_CREW_ROLE_")] || "Pilot");
 
@@ -2626,7 +2668,7 @@ function render(f) {
 
   const env = a?.environment;
   const ext = num(env?.external_temperature);
-  set("ext", ok(ext) ? `${de(ext, 1)} °C` : "—");
+  set("ext", ok(ext) ? `${de(ext, 0)} °C` : "—");
   flag("ext-flag", level(ext, { warning: -20 }, { warning: 40 }), ok(ext) && ext < 0 ? "▲ kalt" : "▲ heiß");
   const rad = num(env?.ambient_radiation_rate);
   set("rad", ok(rad) ? de(rad, 3) : "—");
