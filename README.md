@@ -134,7 +134,11 @@ z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen we
 **Schalterleiste:** Rechts am Rand stehen immer, von oben nach unten, **ATC** (Lande-/Startfreigabe), **Energie**,
 **Triebwerke**, **Fahrwerk**, **VTOL**, **Licht**, **Restlicht** (Light Amplification) und **Türen** – mit großem Symbol und dem Zustand darunter. Die
 Leiste bleibt beim Scrollen stehen und gilt für alle Seiten. Ohne Schiff („kein Schiff“) oder wenn das Schiff etwas
-nicht hat („n. v.“, z. B. VTOL), ist der Schalter ausgegraut. Mit der **Pinnadel** oben an der Leiste legst du fest, ob sie immer da ist (angepinnt, Standard) oder sich außerhalb
+nicht hat („n. v.“, z. B. VTOL), ist der Schalter ausgegraut. Sitzt du am Steuer eines Fahrzeugs, für das das Spiel keine Daten sendet (z. B. Greycat UTV), erkennt das Dashboard
+das Fahrzeug am Sitz und zeigt Name und Bild. Die Tasten senden dann die Umschalt-Aktionen des Spiels („umschalten“),
+weil der Zustand unbekannt ist; Tempo und Zustand fehlen, weil das Spiel sie nicht liefert.
+
+Mit der **Pinnadel** oben an der Leiste legst du fest, ob sie immer da ist (angepinnt, Standard) oder sich außerhalb
 eines Schiffs zu einem schmalen Streifen mit nur der Nadel zusammenklappt. Das gilt je Gerät. Auf dem Handy liegt die
 Leiste unten am Bildschirm.
 

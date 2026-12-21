@@ -214,6 +214,9 @@
   .card.absent .body { opacity: .35; }
   .absent-note { display: none; color: var(--ink-2); font-size: 12px; margin: -4px 0 8px; }
   .card.absent .absent-note { display: block; }
+  .nodata-note { display: none; color: var(--ink-2); font-size: 12px; font-style: italic; margin: 0 0 10px; }
+  .card.nodata .nodata-note { display: block; }
+  .card.nodata .hero, .card.nodata .stats { display: none; }
 
   .hero { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 10px; }
   .hero .num { font-size: 40px; font-weight: 600; line-height: 1; }
@@ -1025,6 +1028,7 @@
     <h2><span class="ttl"><svg class="ico"><use id="flight-ico" href="#i-ship"/></svg><span data-k="flight-title">Flug</span></span> <span class="sub" data-k="ship">—</span></h2>
     <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
     <div class="body">
+      <p class="nodata-note">Das Spiel sendet für dieses Fahrzeug keine Fahrdaten – Tempo, Zustand und Schalterstellungen fehlen. Die Tasten rechts schalten trotzdem um.</p>
       <figure class="veh-img" id="veh-img" hidden><img alt="" referrerpolicy="no-referrer"><figcaption><a target="_blank" rel="noopener noreferrer">Bild: starcitizen.tools</a></figcaption></figure>
       <div class="hero"><span class="num" data-k="speed">—</span><button type="button" class="unit" id="speed-unit" data-k="speed-unit" title="Einheit umschalten: km/h ↔ m/s">km/h</button></div>
       <div class="stats">
@@ -1327,7 +1331,9 @@ const EXACT = {
   "Seite passend zur Situation wählen": "Pick the page that fits the situation", "Seiten": "Pages", "Schiffsfunktionen": "Ship functions",
   "Kacheln an der Titelleiste ziehen, um sie zu verschieben. Jede Seite wird in diesem Browser gespeichert – PC und jedes Tablet haben ihre eigene Anordnung.":
   "Drag tiles by their title bar to move them. Each page is saved in this browser – the PC and every tablet keep their own layout.",
-  "Kacheln": "Tiles", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance", "Restlicht": "Light amp", "Restlichtverstärkung (Light Amplification)": "Light amplification", "kein Schiff": "no ship", "keine Daten": "no data", "n. v.": "n/a",
+  "Kacheln": "Tiles", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance", "Restlicht": "Light amp", "Restlichtverstärkung (Light Amplification)": "Light amplification", "kein Schiff": "no ship", "umschalten": "toggle", "Das Spiel sendet für dieses Fahrzeug keine Daten.": "The game sends no data for this vehicle.",
+  "Das Spiel sendet für dieses Fahrzeug keine Fahrdaten – Tempo, Zustand und Schalterstellungen fehlen. Die Tasten rechts schalten trotzdem um.":
+  "The game sends no driving data for this vehicle – speed, condition and switch states are missing. The keys on the right still toggle.", "keine Daten": "no data", "n. v.": "n/a",
   "Lande-/Startfreigabe bei ATC anfragen": "Request landing/takeoff clearance from ATC",
   // power budget & loadout
   "Kraftwerk-Leistung": "Power plant output", "⚠ Überlast": "⚠ overload", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
@@ -1682,6 +1688,8 @@ function seatVehicle(f) {
   const m = /^(.+?)_Seat/i.exec(st?.seat_name || "");
   return m ? m[1].replace(/_/g, " ") : t("Fahrzeug", "Vehicle");
 }
+const seatClass = (f) => (seatVehicle(f) && /^(.+?)_Seat/i.exec(f.actor?.state?.seat_name || "")?.[1]) || "";
+let seatOnly = false; // at the wheel of a vehicle the game sends no data for: switches work as toggles
 const MODE_TEXT = { foot: "Zu Fuß", flight: "Im Flug", vehicle: "Im Fahrzeug", idle: "Menü" };
 // what the player is doing right now decides the third column: the seat's operator mode
 function detectSitu(f) {
@@ -2183,13 +2191,14 @@ function loadFaction(name) {
     box.title = `${d.title} auf starcitizen.tools – Bild © Cloud Imperium Games`;
   }).catch(() => { if (factionKey === key) factionKey = null; });
 }
-let vehImgKey = null;
+let vehImgKey = null, vehImgTitle = "";
 function loadVehicleImage(vs) {
   if (!vs) return; // card is hidden then; keep the picture for when the vehicle frame returns
   const fig = $("#veh-img");
   const key = vs.class_name || vs.name || "";
   if (key === vehImgKey) return;
   vehImgKey = key;
+  vehImgTitle = "";
   fig.hidden = true;
   if (!key) return;
   fetch(`/vehicle-image?${new URLSearchParams({ class: vs.class_name || "", name: vs.name || "" })}`)
@@ -2200,6 +2209,7 @@ function loadVehicleImage(vs) {
       img.onload = () => { if (vehImgKey === key) fig.hidden = false; };
       img.onerror = () => { fig.hidden = true; };
       img.alt = d.title || vs.name || "";
+      vehImgTitle = d.title || "";
       img.src = d.image;
       const a = fig.querySelector("a");
       a.href = d.page;
@@ -2757,18 +2767,18 @@ const vtolOn = (vs) => { const g = enumName(vs?.flight?.state?.vtol, "VEHICLE_CO
 const doorsOpen = (vs) => { const d = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_"); return d ? d === "OPENED" : undefined; };
 const doorsLocked = (vs) => { const d = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_"); return d ? d === "LOCKED" : undefined; };
 const CONTROLS = [
-  { id: "power", rail: true, icon: "i-power", label: "Energie", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
-  { id: "engines", rail: true, icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
+  { id: "power", rail: true, tog: "v_power_toggle", icon: "i-power", label: "Energie", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
+  { id: "engines", rail: true, tog: "v_power_toggle_thrusters", icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
   { id: "shields", big: true, icon: "i-shield", label: "Schilde", state: (vs) => vs?.power?.shield_generators, on: "v_power_set_shields_on", off: "v_power_set_shields_off" },
   { id: "weapons", big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
   { id: "ready", icon: "i-ready", label: "Flugbereit", once: "v_flightready" },
-  { id: "lights", rail: true, icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
-  { id: "nv", rail: true, icon: "i-nv", label: "Restlicht", title: "Restlichtverstärkung (Light Amplification)",
+  { id: "lights", rail: true, tog: "v_lights", icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
+  { id: "nv", rail: true, tog: "v_light_amplification_toggle", icon: "i-nv", label: "Restlicht", title: "Restlichtverstärkung (Light Amplification)",
     state: (vs) => (vs?.flight?.settings ? !!vs.flight.settings.flight_light_amplification : undefined),
     on: "v_light_amplification_on", off: "v_light_amplification_off" },
-  { id: "gear", rail: true, icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
-  { id: "vtol", rail: true, icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
-  { id: "doors", rail: true, icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
+  { id: "gear", rail: true, tog: "v_toggle_landing_system", icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
+  { id: "vtol", rail: true, tog: "v_vtol_toggle", icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
+  { id: "doors", rail: true, tog: "v_toggle_all_doors", icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
   { id: "qt", icon: "i-quantum", label: "Quantum", once: "v_toggle_qdrive_engagement", word: "ein/aus" },
   { id: "ping", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
   { id: "lock", icon: "i-lock", label: "Schloss", state: doorsLocked, on: "v_lock_all_doors", off: "v_unlock_all_doors", words: ["offen", "verriegelt"] },
@@ -2867,7 +2877,8 @@ async function pressControl(c) {
   if (b.classList.contains("pending")) return;
   if (c.confirm && !confirm(c.confirm)) return;
   const cur = c.once ? undefined : c.state(lastVehicle);
-  const action = c.once || (cur ? c.off : c.on);
+  const toggle = !lastVehicle && seatOnly && !c.once && c.tog;
+  const action = c.once || toggle || (cur ? c.off : c.on);
   b.classList.add("pending");
   b.dataset.from = String(cur);
   b.dataset.since = String(Date.now());
@@ -2876,7 +2887,7 @@ async function pressControl(c) {
     const r = await (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" },
                                              body: JSON.stringify({ action }) })).json();
     pwMessage(`${ctlLabel(c)}: ${r.message}`, r.ok ? "ok" : "err", c.msg);
-    if (!r.ok || c.once) b.classList.remove("pending");
+    if (!r.ok || c.once || toggle) b.classList.remove("pending");
   } catch {
     pwMessage(`${ctlLabel(c)}: Bridge nicht erreichbar`, "err", c.msg);
     b.classList.remove("pending");
@@ -2889,6 +2900,18 @@ function renderPower(vs) {
     const st = c.once ? undefined : c.state(vs);
     const offered = available ? (c.once ? available.has(c.once) : available.has(c.on) && available.has(c.off)) : true;
     const usable = !!vs && offered && (c.once || st !== undefined);
+    if (c.rail && !vs && seatOnly) {
+      // no state from the game: the key sends the game's own toggle
+      const act = c.once || c.tog;
+      const ok2 = !!act && (!available || available.has(act));
+      b.disabled = !ok2;
+      const cls = (ok2 ? "pw rb" : "pw rb na") + (b.classList.contains("pending") ? " pending" : "");
+      if (b.className !== cls) b.className = cls;
+      const word = !ok2 ? "n. v." : c.once ? c.word || "auslösen" : "umschalten";
+      const stEl = b.querySelector(".st");
+      if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
+      continue;
+    }
     if (c.rail) {
       // the rail stays in place: what can't be used right now is greyed out
       b.disabled = !usable;
@@ -3077,14 +3100,24 @@ function render(f) {
   const vs = f.vehicle?.state;
   const hasVeh = !!vs;
   seatNow = hasVeh;
+  // a vehicle the game sends no data for (e.g. Greycat UTV): only its name, from the driver's seat
+  const pv = !vs && seatClass(f) ? { class_name: seatClass(f), name: seatVehicle(f) } : null;
+  if (seatOnly !== !!pv) {
+    seatOnly = !!pv;
+    document.querySelectorAll("#card-integrity .absent-note, #card-sys .absent-note, #card-power .absent-note").forEach((n) => {
+      n.textContent = seatOnly ? "Das Spiel sendet für dieses Fahrzeug keine Daten." : "Nicht an einer Fahrzeugsteuerung.";
+    });
+  }
   card("card-power", hasVeh);
   renderPower(vs);
-  for (const id of ["card-flight", "card-integrity", "card-sys"]) card(id, hasVeh);
-  set("ship", vs ? [vs.manufacturer, vs.name].filter(Boolean).join(" · ") || "—" : "—");
+  for (const id of ["card-integrity", "card-sys"]) card(id, hasVeh);
+  card("card-flight", hasVeh || seatOnly);
+  $("#card-flight").classList.toggle("nodata", seatOnly);
+  set("ship", vs ? [vs.manufacturer, vs.name].filter(Boolean).join(" · ") || "—" : pv ? vehImgTitle || pv.name : "—");
   // the dashboard takes on the colours of the ship's maker; on foot it goes back to the default
   const maker = vs ? makerTheme(`${vs.manufacturer || ""} ${vs.class_name || ""}`) : "";
   if (document.body.dataset.maker !== maker) document.body.dataset.maker = maker;
-  loadVehicleImage(vs);
+  loadVehicleImage(vs || pv);
   loadPowerBudget(vs);
   opMode = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_") || null;
   set("mine-mode", vs && opMode ? OPMODE[opMode] || opMode : "");

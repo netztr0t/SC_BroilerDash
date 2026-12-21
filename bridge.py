@@ -649,6 +649,9 @@ ALLOWED_ACTIONS = {
     "v_deploy_landing_system", "v_retract_landing_system",
     "v_open_all_doors", "v_close_all_doors", "v_lock_all_doors", "v_unlock_all_doors",
     "v_vtol_on", "v_vtol_off",
+    # toggles: for vehicles the game sends no state for (e.g. Greycat UTV)
+    "v_power_toggle_thrusters", "v_toggle_landing_system", "v_vtol_toggle", "v_lights", "v_light_amplification_toggle",
+    "v_toggle_all_doors",
     "v_atc_request", "v_toggle_qdrive_engagement", "v_invoke_ping",
     # mining view
     "v_set_flight_mode", "v_set_scan_mode", "v_set_mining_mode",
