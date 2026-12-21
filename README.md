@@ -20,7 +20,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 - [Installation](#installation)
 - [Im Spiel einschalten](#im-spiel-einschalten)
 - [Bedienung](#bedienung)
-  - [Ansichten](#ansichten)
+  - [Aufbau und Ansichten](#aufbau-und-ansichten)
   - [Auftrag](#auftrag)
   - [Energie & Steuerung](#energie--steuerung)
   - [Abbau: Signatur-Rechner und Scan-Ergebnis](#abbau-signatur-rechner-und-scan-ergebnis)
@@ -38,15 +38,17 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 |---|---|
 | **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
 | **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Quantum-Treibstoff, Boost |
-| **Vitalwerte** | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls, Umgebung (Temperatur, Strahlung, Atemluft) |
+| **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls, Zustand, Rolle – immer sichtbar |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki; alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
 | **Quantum-Antrieb** | Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
-| **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste |
+| **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
+| **Bergung** | Schalter für Bergungsmodus, Kopf-Auswahl, Fraktur/Zerlegen, Modifikator, Strahlabstand, Gimbal, Traktorstrahl |
+| **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
 | **Abbau** | Mining-Schalter, Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
-| **Standort, Ereignisse, Verlauf** | Ort, Jurisdiktion, aUEC, CrimeStat, Ereignisprotokoll, Tempo der letzten 60 s |
+| **Standort, Ereignisse, Verlauf** | Ort, Jurisdiktion, aUEC, CrimeStat, Umgebung (Temperatur, Strahlung, Atemluft, Schwerkraft, Druck), Ereignisprotokoll, Tempo der letzten 60 s |
 
 <table>
 <tr>
@@ -94,25 +96,37 @@ Scannen, Abbau, zu Fuß, Bodenfahrzeug).
 | Einstellung | Wofür |
 |---|---|
 | **Game Telemetry = Yes** | Pflicht. Darunter steht die Passphrase, die das Dashboard einmal braucht. |
-| **Game Telemetry Actions = Yes** | Nur für die Schalter unter *Energie & Steuerung* und *Abbau*. Ohne zeigt das Dashboard nur an. |
+| **Game Telemetry Actions = Yes** | Nur für die Schalter (Energie & Steuerung, Abbau, Bergung, Waffen, Fracht). Ohne zeigt das Dashboard nur an. |
 
 ---
 
 ## Bedienung
 
-### Ansichten
+### Aufbau und Ansichten
+
+Was immer gleich ist, steht oben: die **Kopfzeile** mit Pilot, Ort, Zone, aUEC, CrimeStat und darunter die
+**Vitalwerte**. Darunter folgen drei Spalten:
+
+| Spalte | Inhalt |
+|---|---|
+| **Vor Ort** | Auftrag, Standort mit Umgebung, Rohstoffe, Ereignisse |
+| **Schiff** | Energie & Steuerung, Flug, Schilde & Rumpf, Quantum, Systeme, Tempo-Verlauf |
+| **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
+
+Die Kacheln in **Situation** erscheinen für Schiffe, die dafür gebaut sind (laut Star Citizen Wiki: Mining-, Bergungs-,
+Frachtschiffe, bewaffnete Schiffe). Wechselt dein Sitz in den Scan-/Mining-, Bergungs- oder Waffenmodus, rückt die passende
+Kachel nach oben und leuchtet, und oben steht z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen
+werden breiter. In schmalen Fenstern rutscht *Situation* unter die anderen Spalten.
 
 Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen nicht flackert, wartet es dafür
 0,8 s auf stabile Daten.
 
-| Ansicht | Wann | Schwerpunkt |
+| Ansicht | Wann | Was zu sehen ist |
 |---|---|---|
-| **Flug** | an der Steuerung eines Raumschiffs | Flug, Schilde, Energie, Quantum, Waffen |
-| **Quantum-Sprung** | während des Sprungs | wie Flug, Tempo in Mio. km/h |
-| **Mining** | Scan- oder Mining-Modus | Abbau-Kachel groß, Signatur-Rechner, Scan-Ergebnis |
-| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | Tempo, Licht, Türen, Zustand |
-| **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vitalwerte groß, Standort, Rohstoffe, Auftrag |
-| **Menü** | Hauptmenü, Laden | Standort, Ereignisse |
+| **Flug** | an der Steuerung eines Raumschiffs | alle drei Spalten |
+| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | Vor Ort, Fahrzeug (Tempo, Licht, Türen, Zustand) |
+| **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vor Ort; Abbau, wenn es hier Handabbau gibt; Waffen, wenn vorhanden |
+| **Menü** | Hauptmenü, Laden | Auftrag, Standort, Ereignisse |
 
 ![Zu Fuß](docs/bilder/dashboard-zu-fuss.webp)
 
@@ -192,9 +206,9 @@ Voraussetzungen für das Auto-Lesen:
 
 - **Kacheln verschieben:** an der Titelzeile ziehen, mit Maus oder Finger.
   - Lässt du eine Kachel auf einer anderen fallen, landet sie davor oder dahinter.
-  - Beim Ziehen erscheinen unter jeder Spalte Felder „Hier ablegen“ für die freie Fläche dort.
+  - Eine Kachel lässt sich auch in eine andere Spalte ziehen; auf die freie Fläche unter einer Spalte gezogen, landet sie am Ende.
   - Am Fensterrand scrollt die Seite mit.
-  - Die Anordnung wird je Ansicht gespeichert. *Kachel-Anordnung zurücksetzen* (unten rechts) stellt den Standard wieder her.
+  - Die Anordnung gilt für alle Ansichten. *Kachel-Anordnung zurücksetzen* (unten rechts) stellt den Standard wieder her.
 - **Sprache:** Deutsch oder Englisch über die Flaggen oben rechts. Texte, die das Spiel selbst liefert (z. B. Missionsziele),
   bleiben in der Spielsprache.
 - **Tempo:** Ein Klick auf die Einheit schaltet zwischen km/h und m/s um.

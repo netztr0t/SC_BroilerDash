@@ -644,6 +644,17 @@ ALLOWED_ACTIONS = {
     "v_scanning_trigger_scan", "v_inc_scan_focus_level", "v_dec_scan_focus_level",
     "v_toggle_mining_laser_type", "v_mining_use_consumable1", "v_mining_use_consumable2", "v_mining_use_consumable3",
     "v_jettison_volatile_cargo",
+    # salvage view
+    "v_set_salvage_mode", "v_salvage_focus_all_heads", "v_salvage_focus_left", "v_salvage_focus_right",
+    "v_salvage_focus_fracture", "v_salvage_focus_disintegrate", "v_salvage_cycle_modifiers_focused",
+    "v_salvage_decrease_beam_spacing", "v_salvage_increase_beam_spacing", "v_salvage_toggle_beam_spacing_axis",
+    "v_salvage_toggle_gimbal_mode", "v_salvage_reset_gimbal",
+    "tractor_beam_vehicle_decrease_distance", "tractor_beam_vehicle_increase_distance",
+    # combat
+    "v_set_guns_mode", "v_weapon_gimbals_state_toggle", "v_weapon_staggered_fire_toggle", "v_weapon_pip_toggle_lead_lag",
+    "v_target_hail",
+    # cargo
+    "v_atc_loading_area_request", "v_toggle_docking_request",
 }
 ACTION_STATUS = {
     "TRIGGER_GAME_ACTION_STATUS_OK": "ausgeführt",

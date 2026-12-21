@@ -42,12 +42,32 @@
   .pill[data-s="critical"] .dot { background: var(--critical); }
   #conn-detail { color: var(--ink-2); font-size: 12px; }
 
-  /* Masonry: tiny 2px rows; each card spans as many rows as it is tall (set by fitCard), so cards
-     stack directly under each other instead of leaving the gaps of equal-height grid rows */
-  main { display: grid; column-gap: 14px; row-gap: 0; padding: 14px 20px 10px;
-         grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); grid-auto-rows: 2px;
-         grid-auto-flow: row dense; align-items: start; position: relative; }
-  main > .card { margin-bottom: 14px; }
+  /* Three fixed columns: what is around you, the ship, what you are doing right now.
+     A column with nothing to show folds away and the others get wider. */
+  main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px 20px 10px; }
+  main > .card { flex: 1 1 100%; }
+  .col { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .col:not(:has(> .card:not([hidden]))) { display: none; }
+  .col-h { order: -9; display: flex; align-items: center; gap: 8px; margin: 0 2px -6px; font-size: 10.5px; letter-spacing: .16em;
+           text-transform: uppercase; color: var(--ink-2); }
+  .col-h::after { content: ""; flex: 1; border-top: 1px solid var(--grid); }
+  body.is-dragging .col { min-height: 160px; padding-bottom: 90px; outline: 1px dashed rgba(79, 216, 255, .25); outline-offset: 4px; }
+  body.is-dragging .col.hot { outline-color: var(--accent); }
+  /* the card for what you are doing right now */
+  .card.situ-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 22px var(--accent-glow); }
+  /* vitals: always the same, so they live in the header */
+  .vbar { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-top: 8px;
+          border-top: 1px solid var(--grid); }
+  .vbar.absent { opacity: .35; }
+  .vb-t { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); min-width: 92px; }
+  .vb-t .ico { width: 16px; height: 16px; }
+  .vbar .meter { flex: 1 1 120px; max-width: 220px; margin: 0; }
+  .vbar .meter .row { font-size: 11.5px; margin-bottom: 3px; }
+  .vbar .meter .track { height: 6px; }
+  .vb-s { display: flex; flex-direction: column; min-width: 64px; }
+  .vb-s .k { font-size: 10.5px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+  .vb-s .v { font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .cargo-note { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
   /* picture of the current vehicle, loaded from the community wiki at runtime */
   .veh-img { position: relative; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
              aspect-ratio: 16 / 7; background: #02080d; }
@@ -238,7 +258,6 @@
   .drop-zone { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: center;
                border: 1px dashed rgba(79, 216, 255, .35); border-radius: 6px; background: rgba(79, 216, 255, .03);
                color: var(--ink-2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; pointer-events: auto; }
-  body.is-dragging main { padding-bottom: 120px; }
   .drop-zone.hot { border-color: var(--accent); background: rgba(79, 216, 255, .12); color: var(--accent);
                    box-shadow: 0 0 18px var(--accent-glow); }
   .layout-reset { margin-left: auto; background: none; border: 1px solid var(--border); color: var(--accent); border-radius: 4px;
@@ -344,19 +363,10 @@
   .log li time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .log .empty { color: var(--ink-2); border: none; }
 
-  /* Context layouts: a card shows only in the modes its data-layout lists (see applyMode) */
+  /* Context layouts: a card shows only in the modes its data-show lists (see applyMode) */
   .card[hidden], [data-modes][hidden], #shield-box[hidden], #ann[hidden] { display: none !important; }
   #mode { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
           background: rgba(51,140,237,.18); border: 1px solid rgba(51,140,237,.6); white-space: nowrap; }
-  body[data-mode="foot"] #card-vitals { grid-column: span 2; }
-  body[data-mode="foot"] #card-vitals .body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
-  body[data-mode="foot"] #card-vitals .meter { margin-bottom: 14px; }
-  body[data-mode="foot"] #card-vitals .meter .track { height: 12px; border-radius: 6px; }
-  body[data-mode="foot"] #card-vitals .meter .val { font-size: 18px; }
-  @media (max-width: 720px) {
-    body[data-mode="foot"] #card-vitals { grid-column: auto; }
-    body[data-mode="foot"] #card-vitals .body { grid-template-columns: 1fr; }
-  }
   .path { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
   .path b { color: var(--ink); font-size: 20px; display: block; }
 
@@ -460,7 +470,6 @@
   .meter[data-s="critical"] .fill { background: var(--critical); }
   .meter { filter: drop-shadow(0 0 4px rgba(79, 216, 255, .25)); }
   .meter .val { color: #fff; font-weight: 500; }
-  body[data-mode="foot"] #card-vitals .meter .track { height: 13px; border-radius: 0; }
   .flag { border-radius: 0; letter-spacing: .04em; }
 
   .face { border-radius: 0; border-color: var(--border); background: rgba(79, 216, 255, .05);
@@ -611,6 +620,10 @@
   <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21.5V2.5h12v19"/><path d="M3.5 21.5h17"/><path d="M12 2.5v19"/><path d="M9.5 12h0.01M14.5 12h0.01"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
   <symbol id="i-atc" viewBox="0 0 24 24"><path d="M9.5 21.5 10.5 11h3l1 10.5M6 21.5h12"/><path d="M7 11h10l-1.5-4h-7z"/><path d="M12 7V4"/><path d="M8 3.8a6 6 0 0 0-2.2 2.4M16 3.8a6 6 0 0 1 2.2 2.4"/></symbol>
+  <symbol id="i-cargo" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+  <symbol id="i-salvage" viewBox="0 0 24 24"><path d="M4 20l6-6M8 20H4v-4"/><path d="M13 4l7 7-3 3-7-7z"/><path d="M15 9l-2 2"/></symbol>
+  <symbol id="i-tractor" viewBox="0 0 24 24"><circle cx="12" cy="17" r="3.5"/><path d="M9 3.5 10.5 13M15 3.5 13.5 13M7 6h10"/></symbol>
+  <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3.5" y="9" width="7" height="6"/><path d="M10.5 12h3"/><rect x="13.5" y="7" width="7" height="10"/></symbol>
   <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.4"/><path d="M12 12l6-6"/><path d="M5 12a7 7 0 1 0 7-7"/><path d="M8.5 12a3.5 3.5 0 1 0 3.5-3.5"/></symbol>
 </svg>
 <header>
@@ -628,11 +641,22 @@
     <button type="button" data-lang="de" title="Deutsch"><svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></button>
     <button type="button" data-lang="en" title="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-c"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#uk-c)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button>
   </div>
+  <div class="vbar" id="vbar">
+    <span class="vb-t"><svg class="ico"><use href="#i-vitals"/></svg><span data-k="locomotion">—</span></span>
+    <div class="meter" id="m-health"><div class="row"><span class="lbl">Gesundheit<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    <div class="meter" id="m-oxygen"><div class="row"><span class="lbl">Sauerstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    <div class="meter" id="m-hunger"><div class="row"><span class="lbl">Hunger<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    <div class="meter" id="m-thirst"><div class="row"><span class="lbl">Durst<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    <div class="vb-s"><span class="k">Körpertemp.</span><span class="v"><span data-k="btemp">—</span><span class="flag" data-k="btemp-flag"></span></span></div>
+    <div class="vb-s"><span class="k">Puls</span><span class="v" data-k="hr">—</span></div>
+    <div class="vb-s"><span class="k">Zustand</span><span class="v" data-k="intox">—</span></div>
+    <div class="vb-s"><span class="k">Rolle</span><span class="v" data-k="role">—</span></div>
+  </div>
 </header>
 
 <main>
   <!-- Passphrase entry: shown while the bridge has none or the game rejects it -->
-  <section class="card wide" id="card-pass" hidden style="order:-2">
+  <section class="card wide" id="card-pass" hidden>
     <h2><span class="ttl"><svg class="ico"><use href="#i-systems"/></svg>Mit Star Citizen verbinden</span></h2>
     <ol class="steps">
       <li data-en="In game: &lt;b&gt;Options → Comms, FOIP, VR &amp;amp; Head Tracking&lt;/b&gt;">Im Spiel: <b>Options → Comms, FOIP, VR &amp; Head Tracking</b></li>
@@ -645,181 +669,9 @@
     </form>
     <p class="pass-msg" id="pass-msg"></p>
   </section>
-  <!-- Location (on foot) -->
-  <section class="card" id="card-location" data-layout="foot:2 idle:1">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-planet"/></svg>Standort</span> <span class="sub" data-k="loc-zone">—</span></h2>
-    <p class="absent-note">Kein lokaler Spieler.</p>
-    <div class="body">
-      <p class="path"><b data-k="loc-local">—</b><span data-k="loc-path">—</span></p>
-      <a class="faction" id="faction" target="_blank" rel="noopener noreferrer" hidden>
-        <span class="faction-img"><img alt="" referrerpolicy="no-referrer"></span>
-        <span class="faction-txt"><small>Jurisdiktion</small><b></b><em>Bild: starcitizen.tools</em></span>
-      </a>
-      <dl class="kv">
-        <dt class="juris-row">Jurisdiktion</dt><dd class="juris-row" data-k="loc-juris">—</dd>
-        <dt>Bewegung</dt><dd data-k="loc-loco">—</dd>
-        <dt>aUEC</dt><dd data-k="loc-uec">—</dd>
-        <dt>CrimeStat</dt><dd data-k="loc-crime">—</dd>
-      </dl>
-    </div>
-  </section>
-
-  <!-- Flight -->
-  <section class="card" id="card-flight" data-layout="flight:1 vehicle:1 mining:3">
-    <h2><span class="ttl"><svg class="ico"><use id="flight-ico" href="#i-ship"/></svg><span data-k="flight-title">Flug</span></span> <span class="sub" data-k="ship">—</span></h2>
-    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
-    <div class="body">
-      <figure class="veh-img" id="veh-img" hidden><img alt="" referrerpolicy="no-referrer"><figcaption><a target="_blank" rel="noopener noreferrer">Bild: starcitizen.tools</a></figcaption></figure>
-      <div class="hero"><span class="num" data-k="speed">—</span><button type="button" class="unit" id="speed-unit" data-k="speed-unit" title="Einheit umschalten: km/h ↔ m/s">km/h</button></div>
-      <div class="stats">
-        <div class="stat" data-modes="flight mining"><div class="k">Höhe</div><div class="v" data-k="alt">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">Radarhöhe</div><div class="v" data-k="ralt">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">Steigrate</div><div class="v" data-k="vsi">—</div></div>
-        <div class="stat"><div class="k">Kurs</div><div class="v" data-k="heading">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">G-Last</div><div class="v" data-k="g">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">G-Spitze</div><div class="v" data-k="gmax">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">Modus</div><div class="v" data-k="mode">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">Fahrwerk</div><div class="v" data-k="gear">—</div></div>
-        <div class="stat" data-modes="flight mining"><div class="k">Status</div><div class="v" data-k="landed">—</div></div>
-        <div class="stat" data-modes="vehicle"><div class="k">Licht</div><div class="v" data-k="lights">—</div></div>
-        <div class="stat" data-modes="vehicle"><div class="k">Türen</div><div class="v" data-k="doors">—</div></div>
-        <div class="stat" data-modes="vehicle"><div class="k">Rumpf</div><div class="v" data-k="hull-short">—</div></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Power management: buttons trigger game actions (TriggerGameAction) -->
-  <section class="card" id="card-power" data-layout="flight:2 vehicle:2 mining:4">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-power"/></svg>Energie &amp; Steuerung</span> <span class="sub" data-k="pw-note"></span></h2>
-    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
-    <div class="body">
-      <div class="pw-grid" id="pw-grid"></div>
-      <div class="pw-row" id="pw-row"></div>
-      <p class="pw-msg" id="pw-msg"></p>
-      <div class="pb" id="pw-budget" hidden>
-        <div id="pb-view"></div>
-        <details class="lo" id="pb-edit">
-          <summary>Ausstattung <span data-k="pb-lo-state">Serie</span> – bearbeiten</summary>
-          <div id="pb-slots"></div>
-          <div class="lo-foot"><span>Wird pro Schiff in diesem Browser gespeichert.</span><button type="button" id="pb-reset">Auf Serie zurücksetzen</button></div>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- Integrity -->
-  <section class="card" id="card-integrity" data-layout="flight:2 vehicle:2 mining:5">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-shield"/></svg><span data-k="integrity-title">Schilde &amp; Rumpf</span></span></h2>
-    <p class="absent-note">Keine Schiffsdaten.</p>
-    <div class="body">
-      <div class="shields" id="shield-box">
-        <div class="face" id="f-front"><div class="k">Vorne</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-left"><div class="k">Links</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face center" id="f-total"><div class="k" data-k="shield-total-k">Schilde gesamt</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-right"><div class="k">Rechts</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-back"><div class="k">Hinten</div><div class="v">—</div><div class="bar"></div></div>
-      </div>
-      <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-qf" data-modes="flight mining"><div class="row"><span class="lbl">Quantum-Treibstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-    </div>
-  </section>
-
-  <!-- Vitals -->
-  <section class="card" id="card-vitals" data-layout="foot:1 flight:3 vehicle:3 mining:6">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-vitals"/></svg>Vitalwerte</span> <span class="sub" data-k="locomotion">—</span></h2>
-    <p class="absent-note">Kein lokaler Spieler.</p>
-    <div class="body">
-      <div class="vit-a">
-      <div class="meter" id="m-health"><div class="row"><span class="lbl">Gesundheit<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-oxygen"><div class="row"><span class="lbl">Sauerstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-hunger"><div class="row"><span class="lbl">Hunger<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-thirst"><div class="row"><span class="lbl">Durst<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      </div>
-      <div class="vit-b">
-      <div class="stats">
-        <div class="stat"><div class="k">Körpertemp.</div><div class="v"><span data-k="btemp">—</span><span class="flag" data-k="btemp-flag"></span></div></div>
-        <div class="stat"><div class="k">Puls</div><div class="v" data-k="hr">—</div></div>
-        <div class="stat"><div class="k">Zustand</div><div class="v" data-k="intox">—</div></div>
-        <div class="stat"><div class="k">Schwerkraft</div><div class="v" data-k="grav">—</div></div>
-        <div class="stat"><div class="k">Druck</div><div class="v" data-k="press">—</div></div>
-        <div class="stat"><div class="k">Rolle</div><div class="v" data-k="role">—</div></div>
-      </div>
-      <div class="section-k">Umgebung</div>
-      <div class="stats">
-        <div class="stat"><div class="k">Außentemp.</div><div class="v"><span data-k="ext">—</span><span class="flag" data-k="ext-flag"></span></div></div>
-        <div class="stat"><div class="k">Strahlung</div><div class="v"><span data-k="rad">—</span><span class="flag" data-k="rad-flag"></span></div></div>
-        <div class="stat"><div class="k">Atmosphäre</div><div class="v"><span data-k="breath">—</span><span class="flag" data-k="breath-flag"></span></div></div>
-      </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Speed trend -->
-  <section class="card wide" id="card-chart" data-layout="flight:4 vehicle:4">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-chart"/></svg>Geschwindigkeit – letzte 60 s</span> <span class="sub" data-k="chart-max"></span></h2>
-    <div class="chart" id="chart">
-      <svg id="chart-svg" role="img" aria-label="Geschwindigkeit der letzten 60 Sekunden"></svg>
-      <div class="tip" id="tip"></div>
-    </div>
-  </section>
-
-  <!-- Quantum -->
-  <section class="card" id="card-qt" data-layout="flight:5">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-quantum"/></svg>Quantum-Antrieb</span> <span class="sub" data-k="qt-state">—</span></h2>
-    <p class="absent-note">Kein Quantum-Antrieb verfügbar.</p>
-    <div class="body">
-      <div class="qroute" id="qroute" hidden>
-        <div class="qr-line"><span class="qr-done"></span><span class="qr-dot from"></span><span class="qr-dot to"></span>
-          <span class="qr-ship"><svg><use href="#i-ship"/></svg></span></div>
-        <div class="qr-names"><span class="qr-from"></span><span class="qr-to"></span></div>
-        <div class="qr-stats">
-          <div><span class="k">Ankunft in</span><span class="v big qr-eta">—</span></div>
-          <div><span class="k">Restdistanz</span><span class="v qr-left">—</span></div>
-          <div><span class="k">Tempo</span><span class="v qr-speed">—</span></div>
-        </div>
-        <div class="qr-note"></div>
-      </div>
-      <dl class="kv" id="qt-kv">
-        <dt>Ziel</dt><dd data-k="qt-dest">—</dd>
-        <dt>Ankunft in</dt><dd data-k="qt-eta">—</dd>
-        <dt>Restdistanz</dt><dd data-k="qt-dist">—</dd>
-      </dl>
-      <div style="height:10px"></div>
-      <div class="meter" id="m-qspool"><div class="row"><span class="lbl">Spool<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-qcal"><div class="row"><span class="lbl">Kalibrierung<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-    </div>
-  </section>
-
-  <!-- Systems -->
-  <section class="card" id="card-sys" data-layout="flight:6 vehicle:5">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-systems"/></svg>Systeme</span></h2>
-    <p class="absent-note">Keine Schiffsdaten.</p>
-    <div class="body">
-      <div class="ann" id="ann"></div>
-      <div class="section-k">Energie</div>
-      <div class="chips" id="power"></div>
-      <div data-modes="flight mining"><div class="section-k">Flugassistenz (IFCS)</div>
-      <div class="chips" id="ifcs"></div></div>
-    </div>
-  </section>
-
-  <!-- Weapons + contract -->
-  <section class="card" id="card-wpn" data-layout="flight:7? vehicle:6? foot:6?">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-weapons"/></svg>Waffen</span> <span class="sub" data-k="preset">—</span></h2>
-    <p class="absent-note">Keine Waffensteuerung.</p>
-    <div class="body">
-      <div class="stats">
-        <div class="stat"><div class="k">Feuerbereit</div><div class="v" data-k="wready">—</div></div>
-        <div class="stat"><div class="k">Täuschkörper</div><div class="v" data-k="decoy">—</div></div>
-        <div class="stat"><div class="k">Störsender</div><div class="v" data-k="noise">—</div></div>
-      </div>
-      <div class="wl" id="wpn-list"></div>
-    </div>
-  </section>
-
-  <section class="card" id="card-contract" data-layout="foot:4 flight:8 vehicle:7 mining:7">
+  <div class="col" id="col-local" data-col="local">
+  <div class="col-h">Vor Ort</div>
+  <section class="card" id="card-contract" data-show="foot flight vehicle idle">
     <h2><span class="ttl"><svg class="ico"><use href="#i-contract"/></svg>Auftrag</span> <span class="sub" data-k="c-progress"></span></h2>
     <p class="absent-note">Kein verfolgter Auftrag.</p>
     <div class="c-nav" id="c-nav" hidden>
@@ -845,9 +697,145 @@
       <div class="c-wiki" id="c-wiki" hidden></div>
     </div>
   </section>
-
-  <!-- Mining: operator modes, scan and laser controls, signature calculator -->
-  <section class="card" id="card-mining" data-layout="mining:1 flight:3? vehicle:3? foot:3?">
+  <section class="card" id="card-location" data-show="foot flight vehicle idle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-planet"/></svg>Standort</span> <span class="sub" data-k="loc-zone">—</span></h2>
+    <p class="absent-note">Kein lokaler Spieler.</p>
+    <div class="body">
+      <p class="path"><b data-k="loc-local">—</b><span data-k="loc-path">—</span></p>
+      <a class="faction" id="faction" target="_blank" rel="noopener noreferrer" hidden>
+        <span class="faction-img"><img alt="" referrerpolicy="no-referrer"></span>
+        <span class="faction-txt"><small>Jurisdiktion</small><b></b><em>Bild: starcitizen.tools</em></span>
+      </a>
+      <dl class="kv">
+        <dt class="juris-row">Jurisdiktion</dt><dd class="juris-row" data-k="loc-juris">—</dd>
+        <dt>Bewegung</dt><dd data-k="loc-loco">—</dd>
+        <dt>aUEC</dt><dd data-k="loc-uec">—</dd>
+        <dt>CrimeStat</dt><dd data-k="loc-crime">—</dd>
+      </dl>
+      <div class="section-k">Umgebung</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Außentemp.</div><div class="v"><span data-k="ext">—</span><span class="flag" data-k="ext-flag"></span></div></div>
+        <div class="stat"><div class="k">Strahlung</div><div class="v"><span data-k="rad">—</span><span class="flag" data-k="rad-flag"></span></div></div>
+        <div class="stat"><div class="k">Atmosphäre</div><div class="v"><span data-k="breath">—</span><span class="flag" data-k="breath-flag"></span></div></div>
+        <div class="stat"><div class="k">Schwerkraft</div><div class="v" data-k="grav">—</div></div>
+        <div class="stat"><div class="k">Druck</div><div class="v" data-k="press">—</div></div>
+      </div>
+    </div>
+  </section>
+  <section class="card" id="card-res" data-show="foot flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Rohstoffe</span> <span class="sub" data-k="res-loc"></span></h2>
+    <div class="res" id="res-body"><div class="note">—</div></div>
+  </section>
+  <section class="card" id="card-events" data-show="foot flight vehicle idle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-events"/></svg>Ereignisse</span></h2>
+    <ul class="log" id="log"><li class="empty">Noch keine Ereignisse.</li></ul>
+  </section>
+  </div>
+  <div class="col" id="col-ship" data-col="ship">
+  <div class="col-h">Schiff</div>
+  <section class="card" id="card-power" data-show="flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-power"/></svg>Energie &amp; Steuerung</span> <span class="sub" data-k="pw-note"></span></h2>
+    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
+    <div class="body">
+      <div class="pw-grid" id="pw-grid"></div>
+      <div class="pw-row" id="pw-row"></div>
+      <p class="pw-msg" id="pw-msg"></p>
+      <div class="pb" id="pw-budget" hidden>
+        <div id="pb-view"></div>
+        <details class="lo" id="pb-edit">
+          <summary>Ausstattung <span data-k="pb-lo-state">Serie</span> – bearbeiten</summary>
+          <div id="pb-slots"></div>
+          <div class="lo-foot"><span>Wird pro Schiff in diesem Browser gespeichert.</span><button type="button" id="pb-reset">Auf Serie zurücksetzen</button></div>
+        </details>
+      </div>
+    </div>
+  </section>
+  <section class="card" id="card-flight" data-show="flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use id="flight-ico" href="#i-ship"/></svg><span data-k="flight-title">Flug</span></span> <span class="sub" data-k="ship">—</span></h2>
+    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
+    <div class="body">
+      <figure class="veh-img" id="veh-img" hidden><img alt="" referrerpolicy="no-referrer"><figcaption><a target="_blank" rel="noopener noreferrer">Bild: starcitizen.tools</a></figcaption></figure>
+      <div class="hero"><span class="num" data-k="speed">—</span><button type="button" class="unit" id="speed-unit" data-k="speed-unit" title="Einheit umschalten: km/h ↔ m/s">km/h</button></div>
+      <div class="stats">
+        <div class="stat" data-modes="flight"><div class="k">Höhe</div><div class="v" data-k="alt">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">Radarhöhe</div><div class="v" data-k="ralt">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">Steigrate</div><div class="v" data-k="vsi">—</div></div>
+        <div class="stat"><div class="k">Kurs</div><div class="v" data-k="heading">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">G-Last</div><div class="v" data-k="g">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">G-Spitze</div><div class="v" data-k="gmax">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">Modus</div><div class="v" data-k="mode">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">Fahrwerk</div><div class="v" data-k="gear">—</div></div>
+        <div class="stat" data-modes="flight"><div class="k">Status</div><div class="v" data-k="landed">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Licht</div><div class="v" data-k="lights">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Türen</div><div class="v" data-k="doors">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Rumpf</div><div class="v" data-k="hull-short">—</div></div>
+      </div>
+    </div>
+  </section>
+  <section class="card" id="card-integrity" data-show="flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-shield"/></svg><span data-k="integrity-title">Schilde &amp; Rumpf</span></span></h2>
+    <p class="absent-note">Keine Schiffsdaten.</p>
+    <div class="body">
+      <div class="shields" id="shield-box">
+        <div class="face" id="f-front"><div class="k">Vorne</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-left"><div class="k">Links</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face center" id="f-total"><div class="k" data-k="shield-total-k">Schilde gesamt</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-right"><div class="k">Rechts</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-back"><div class="k">Hinten</div><div class="v">—</div><div class="bar"></div></div>
+      </div>
+      <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-qf" data-modes="flight"><div class="row"><span class="lbl">Quantum-Treibstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    </div>
+  </section>
+  <section class="card" id="card-qt" data-show="flight">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-quantum"/></svg>Quantum-Antrieb</span> <span class="sub" data-k="qt-state">—</span></h2>
+    <p class="absent-note">Kein Quantum-Antrieb verfügbar.</p>
+    <div class="body">
+      <div class="qroute" id="qroute" hidden>
+        <div class="qr-line"><span class="qr-done"></span><span class="qr-dot from"></span><span class="qr-dot to"></span>
+          <span class="qr-ship"><svg><use href="#i-ship"/></svg></span></div>
+        <div class="qr-names"><span class="qr-from"></span><span class="qr-to"></span></div>
+        <div class="qr-stats">
+          <div><span class="k">Ankunft in</span><span class="v big qr-eta">—</span></div>
+          <div><span class="k">Restdistanz</span><span class="v qr-left">—</span></div>
+          <div><span class="k">Tempo</span><span class="v qr-speed">—</span></div>
+        </div>
+        <div class="qr-note"></div>
+      </div>
+      <dl class="kv" id="qt-kv">
+        <dt>Ziel</dt><dd data-k="qt-dest">—</dd>
+        <dt>Ankunft in</dt><dd data-k="qt-eta">—</dd>
+        <dt>Restdistanz</dt><dd data-k="qt-dist">—</dd>
+      </dl>
+      <div style="height:10px"></div>
+      <div class="meter" id="m-qspool"><div class="row"><span class="lbl">Spool<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-qcal"><div class="row"><span class="lbl">Kalibrierung<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    </div>
+  </section>
+  <section class="card" id="card-sys" data-show="flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-systems"/></svg>Systeme</span></h2>
+    <p class="absent-note">Keine Schiffsdaten.</p>
+    <div class="body">
+      <div class="ann" id="ann"></div>
+      <div class="section-k">Energie</div>
+      <div class="chips" id="power"></div>
+      <div data-modes="flight"><div class="section-k">Flugassistenz (IFCS)</div>
+      <div class="chips" id="ifcs"></div></div>
+    </div>
+  </section>
+  <section class="card" id="card-chart" data-show="flight vehicle">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-chart"/></svg>Geschwindigkeit – letzte 60 s</span> <span class="sub" data-k="chart-max"></span></h2>
+    <div class="chart" id="chart">
+      <svg id="chart-svg" role="img" aria-label="Geschwindigkeit der letzten 60 Sekunden"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+  </div>
+  <div class="col" id="col-situ" data-col="situ">
+  <div class="col-h">Situation</div>
+  <section class="card" id="card-mining" data-show="flight? vehicle? foot?">
     <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Abbau</span> <span class="sub" data-k="mine-mode"></span></h2>
     <div class="body">
       <div class="mine-row" id="mine-modes"></div>
@@ -870,16 +858,40 @@
       </div>
     </div>
   </section>
-
-  <section class="card" id="card-res" data-layout="foot:3 flight:10 vehicle:9 mining:2">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Rohstoffe</span> <span class="sub" data-k="res-loc"></span></h2>
-    <div class="res" id="res-body"><div class="note">—</div></div>
+  <section class="card" id="card-salvage" data-show="flight?">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-salvage"/></svg>Bergung</span> <span class="sub" data-k="salv-mode"></span></h2>
+    <div class="body">
+      <div class="mine-row" id="salv-modes"></div>
+      <div class="mine-row" id="salv-heads"></div>
+      <div class="mine-row" id="salv-beam"></div>
+      <div class="mine-row" id="salv-tractor"></div>
+      <p class="pw-msg" id="salv-msg"></p>
+    </div>
   </section>
-
-  <section class="card" id="card-events" data-layout="foot:5 flight:9 vehicle:8 idle:2 mining:8">
-    <h2><span class="ttl"><svg class="ico"><use href="#i-events"/></svg>Ereignisse</span></h2>
-    <ul class="log" id="log"><li class="empty">Noch keine Ereignisse.</li></ul>
+  <section class="card" id="card-wpn" data-show="flight? vehicle? foot?">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-weapons"/></svg>Waffen</span> <span class="sub" data-k="preset">—</span></h2>
+    <p class="absent-note">Keine Waffensteuerung.</p>
+    <div class="body">
+      <div class="stats">
+        <div class="stat"><div class="k">Feuerbereit</div><div class="v" data-k="wready">—</div></div>
+        <div class="stat"><div class="k">Täuschkörper</div><div class="v" data-k="decoy">—</div></div>
+        <div class="stat"><div class="k">Störsender</div><div class="v" data-k="noise">—</div></div>
+      </div>
+      <div class="wl" id="wpn-list"></div>
+      <div class="mine-row" id="wpn-ctl" style="margin-top:10px"></div>
+      <div class="mine-row" id="wpn-ctl2"></div>
+      <p class="pw-msg" id="wpn-msg"></p>
+    </div>
   </section>
+  <section class="card" id="card-cargo" data-show="flight?">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-cargo"/></svg>Fracht</span> <span class="sub" data-k="cargo-role"></span></h2>
+    <div class="body">
+      <div class="mine-row" id="cargo-ctl"></div>
+      <p class="pw-msg" id="cargo-msg"></p>
+      <p class="cargo-note">Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.</p>
+    </div>
+  </section>
+  </div>
 </main>
 
 <footer>
@@ -903,6 +915,17 @@ const LANG = (() => {
 const LOCALE = LANG === "en" ? "en-GB" : "de-DE";
 const t = (deText, enText) => (LANG === "en" ? enText : deText);
 const EXACT = {
+  // columns, situation tiles
+  "Vor Ort": "Around you", "Schiff": "Ship", "Situation": "Situation", "Fracht": "Cargo",
+  "Bergungsmodus": "Salvage mode", "Alle Köpfe": "All heads", "Kopf links": "Left head", "Kopf rechts": "Right head",
+  "Fraktur": "Fracture", "Zerlegen": "Disintegrate", "Modifikator": "Modifier", "Abstand −": "Spacing −", "Abstand +": "Spacing +",
+  "Achse": "Axis", "Gimbal": "Gimbal", "Traktor −": "Tractor −", "Traktor +": "Tractor +", "Waffenmodus": "Gun mode",
+  "Staffelfeuer": "Staggered fire", "Lead/Lag": "Lead/lag", "Ladebereich": "Loading area", "Andocken": "Docking",
+  "wählen": "select", "Werkzeug": "tool", "Strahlen": "beams", "drehen": "rotate", "umschalten": "toggle", "zentrieren": "center",
+  "näher": "closer", "weiter": "further", "fest/frei": "fixed/free", "an/aus": "on/off", "Funkruf": "Hail", "an Ziel": "target", "anfragen": "request",
+  "öffnen": "open", "schließen": "close",
+  "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
+  "The telemetry does not report the cargo. Here are the actions for loading and unloading.",
   // header, footer, connection
   "SC Telemetrie": "SC Telemetry", "Starte …": "Starting …", "Ansicht wechselt automatisch": "View switches automatically",
   "Ort": "Location", "Spiel:": "Game:", "Daten: offizielle Star Citizen Telemetry API (Schema sc.game.telemetry.v1)":
@@ -996,6 +1019,9 @@ const EXACT = {
   "mehr als das Kraftwerk liefert, im Spiel verteilen": "more than the power plant delivers – distribute in game",
 };
 const PHRASES = {
+  // the view badge combines a view and what you are doing ("Im Flug · Bergung")
+  "Zu Fuß": "On foot", "Im Flug": "In flight", "Im Fahrzeug": "In vehicle", "Mitfahrer": "Passenger", "Gelandet": "Landed",
+  "Quantum-Sprung": "Quantum jump", "Kampf": "Combat", "Bergung": "Salvage",
   // longer bridge messages (they may follow a control label: "Schilde: ausgeführt")
   "im Moment nicht verfügbar – Spielfenster aktiv und im Pilotensitz?": "not available right now – game window active and in the pilot seat?",
   "vom Spiel blockiert (Spielfenster nicht aktiv, Menü, Cutscene …)": "blocked by the game (game window not active, menu, cutscene …)",
@@ -1316,7 +1342,6 @@ function detectMode(f) {
   const vs = f.vehicle?.state;
   if (vs) {
     const op = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_");
-    if (op === "MINING" || op === "SCANNING") return "mining";
     const vt = enumName(vs.type, "VEHICLE_TYPE_");
     if (vt === "SPACESHIP") return "flight";
     if (vt === "GROUND" || vt === "GRAVLEV" || vt === "BOAT") return "vehicle";
@@ -1324,7 +1349,26 @@ function detectMode(f) {
   }
   return f.actor ? "foot" : "idle";
 }
-const MODE_TEXT = { foot: "Zu Fuß", flight: "Im Flug", vehicle: "Im Fahrzeug", mining: "Mining", idle: "Menü" };
+const MODE_TEXT = { foot: "Zu Fuß", flight: "Im Flug", vehicle: "Im Fahrzeug", idle: "Menü" };
+// what the player is doing right now decides the third column: the seat's operator mode
+function detectSitu(f) {
+  if (!f.vehicle?.state) return "";
+  const op = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_");
+  return op === "MINING" || op === "SCANNING" ? "mining" : op === "SALVAGE" ? "salvage"
+    : op === "COMBAT" || op === "TURRET" || op === "MISSILE" ? "combat" : "";
+}
+const SITU_TEXT = { mining: "Mining", salvage: "Bergung", combat: "Kampf" };
+const SITU_CARD = { mining: "card-mining", salvage: "card-salvage", combat: "card-wpn" };
+let situ = "";
+function applySitu(x) {
+  situ = x;
+  document.body.dataset.situ = x;
+  for (const [k, id] of Object.entries(SITU_CARD)) {
+    const el = document.getElementById(id), on = k === x;
+    el.classList.toggle("situ-on", on);
+    el.style.order = on ? "-1" : "";
+  }
+}
 let mode = null, candidate = null, candidateSince = 0, sawFrame = false;
 function updateMode(f) {
   const m = detectMode(f);
@@ -1334,96 +1378,41 @@ function updateMode(f) {
   sawFrame = true;
 }
 // ------------------------------------------------------- own tile order
-// Tiles can be dragged by their title bar. The order is saved per view in localStorage;
-// without a saved order the data-layout default applies (and an active mission goes first).
-const orderKey = (m) => `sc-layout:${m}`;
-// Saved per view: { order: [ids], cols: { id: column }, n: number of columns }. A tile with a column
-// is pinned to it, so tiles can sit anywhere, also low in a short column. The columns only apply
-// while the window has the same number of columns; otherwise just the order is used.
-function savedOrder(m) {
-  try {
-    const v = JSON.parse(localStorage.getItem(orderKey(m)));
-    return Array.isArray(v) ? { order: v } : v && v.order ? v : null; // older versions stored just the order
-  } catch { return null; }
-}
+// Tiles can be dragged by their title bar, within a column or into another one. The arrangement is
+// saved once for all views (localStorage); the views only decide which tiles are shown.
+const LAYOUT_KEY = "sc-layout-cols";
 const mainEl = document.querySelector("main");
-function gridCols() {
-  const cs = getComputedStyle(mainEl), gap = parseFloat(cs.columnGap) || 0;
-  let x = parseFloat(cs.paddingLeft) || 0;
-  return cs.gridTemplateColumns.split(" ").map(parseFloat).filter((w) => w > 0).map((w) => { const c = { x, w }; x += w + gap; return c; });
-}
-function colOf(el, cols) {
-  const left = el.getBoundingClientRect().left - mainEl.getBoundingClientRect().left;
-  let best = 0;
-  cols.forEach((c, i) => { if (Math.abs(c.x - left) < Math.abs(cols[best].x - left)) best = i; });
-  return best;
-}
-function layoutCards(m) { // the cards of view m in their default order
-  return [...document.querySelectorAll("main > .card[data-layout]")]
-    .map((el) => ({ el, entry: el.dataset.layout.split(" ").find((e) => e.split(":")[0] === m) }))
-    .filter((x) => x.entry).sort((a, b) => parseInt(a.entry.split(":")[1], 10) - parseInt(b.entry.split(":")[1], 10))
-    .map((x) => x.el);
-}
-let appliedCols = 0;
-function applyOrder(m) {
-  const cards = layoutCards(m);
-  const saved = savedOrder(m);
-  const list = saved
-    ? [...saved.order.map((id) => cards.find((c) => c.id === id)).filter(Boolean), ...cards.filter((c) => !saved.order.includes(c.id))]
-    : cards;
-  list.forEach((el, i) => { el.dataset.baseOrder = String(i); el.style.order = String(i); });
-  appliedCols = gridCols().length;
-  const pin = saved?.cols && saved.n === appliedCols ? saved.cols : {};
-  document.querySelectorAll("main > .card").forEach((el) => {
-    const col = cards.includes(el) && pin[el.id] != null && pin[el.id] < appliedCols ? String(pin[el.id] + 1) : "";
-    if (el.style.gridColumn !== col) el.style.gridColumn = col;
-  });
+const colEls = [...document.querySelectorAll("main > .col")];
+const defaultCols = Object.fromEntries(colEls.map((c) => [c.dataset.col, [...c.querySelectorAll(":scope > .card")].map((x) => x.id)]));
+for (const k of Object.keys(localStorage)) if (k.startsWith("sc-layout:")) localStorage.removeItem(k); // per-view orders of older versions
+function applyLayout() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch { saved = null; }
+  const want = saved && typeof saved === "object" ? saved : defaultCols;
+  const placed = new Set(Object.values(want).flat());
+  for (const col of colEls) {
+    const ids = [...(want[col.dataset.col] || []),
+      ...defaultCols[col.dataset.col].filter((id) => !placed.has(id))]; // tiles new in this version
+    for (const id of ids) { const el = document.getElementById(id); if (el) col.appendChild(el); }
+  }
   $("#layout-reset").hidden = !saved;
 }
-window.addEventListener("resize", () => { if (mode && gridCols().length !== appliedCols) applyOrder(mode); });
-// target: drop before/after this card; or col: drop at the end of that column
-function moveCard(dragged, target, after, col) {
-  const cards = layoutCards(mode);
-  const list = [...cards].sort((a, b) => Number(a.style.order) - Number(b.style.order)).filter((c) => c !== dragged);
-  if (target) list.splice(list.indexOf(target) + (after ? 1 : 0), 0, dragged);
-  else list.push(dragged);
-  // pin every visible tile to the column it is in now, so nothing else jumps around
-  const cols = gridCols(), saved = savedOrder(mode);
-  const pins = saved?.cols && saved.n === cols.length ? { ...saved.cols } : {};
-  for (const c of cards) if (!c.hidden && c !== dragged) pins[c.id] = colOf(c, cols);
-  pins[dragged.id] = target ? pins[target.id] ?? colOf(target, cols) : col;
-  localStorage.setItem(orderKey(mode), JSON.stringify({ order: list.map((c) => c.id), cols: pins, n: cols.length }));
-  applyOrder(mode);
+function saveLayout() {
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(Object.fromEntries(colEls.map((c) =>
+    [c.dataset.col, [...c.querySelectorAll(":scope > .card")].map((x) => x.id)]))));
+  $("#layout-reset").hidden = false;
 }
+applyLayout();
 (() => {
-  let drag = null; // { card, x, y, active, target, after, zone }
-  const clearMarks = () => document.querySelectorAll(".drop-before, .drop-after, .drop-zone.hot")
+  let drag = null; // { card, x, y, active, target, after, col }
+  const clearMarks = () => document.querySelectorAll(".drop-before, .drop-after, .col.hot")
     .forEach((c) => c.classList.remove("drop-before", "drop-after", "hot"));
-  const showZones = (dragged) => {
-    const cols = gridCols(), top = mainEl.getBoundingClientRect().top;
-    const bottoms = cols.map(() => parseFloat(getComputedStyle(mainEl).paddingTop) || 0);
-    for (const c of mainEl.querySelectorAll(":scope > .card")) {
-      if (c.hidden || c === dragged) continue;
-      const i = colOf(c, cols), r = c.getBoundingClientRect();
-      bottoms[i] = Math.max(bottoms[i], r.bottom - top + 14);
-    }
-    const end = Math.max(...bottoms, mainEl.scrollHeight - 14);
-    cols.forEach((c, i) => {
-      const z = document.createElement("div");
-      z.className = "drop-zone";
-      z.dataset.col = String(i);
-      z.textContent = "Hier ablegen";
-      Object.assign(z.style, { left: `${c.x}px`, width: `${c.w}px`, top: `${bottoms[i]}px`,
-                               height: `${Math.max(90, end - bottoms[i])}px` });
-      mainEl.appendChild(z);
-    });
-  };
-  document.querySelectorAll("main > .card[data-layout] > h2").forEach((h) => {
+  document.querySelectorAll("main > .col > .card > h2").forEach((h) => {
     h.classList.add("drag-handle");
     h.title = "Ziehen, um die Kachel zu verschieben";
     h.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.target.closest("button, a, input, select, summary")) return;
-      drag = { card: h.parentElement, x: e.clientX, y: e.clientY, active: false, target: null, after: false, zone: null };
+      drag = { card: h.parentElement, x: e.clientX, y: e.clientY, active: false, target: null, after: false, col: null };
       h.setPointerCapture(e.pointerId);
     });
     h.addEventListener("pointermove", (e) => {
@@ -1433,8 +1422,7 @@ function moveCard(dragged, target, after, col) {
         drag.active = true;
         drag.card.classList.add("dragging");
         document.body.classList.add("is-dragging");
-        showZones(drag.card);
-        // near the top or bottom edge the page scrolls, so zones further down can be reached
+        // near the top or bottom edge the page scrolls
         drag.scroller = setInterval(() => {
           const edge = 70, y = drag.py;
           const dy = y > innerHeight - edge ? 1 : y < edge ? -1 : 0;
@@ -1449,48 +1437,46 @@ function moveCard(dragged, target, after, col) {
     const end = () => {
       if (!drag) return;
       clearInterval(drag.scroller);
-      if (drag.active && drag.target) moveCard(drag.card, drag.target, drag.after);
-      else if (drag.active && drag.zone != null) moveCard(drag.card, null, false, drag.zone);
+      if (drag.active && (drag.target || drag.col)) {
+        if (drag.target) drag.target.parentElement.insertBefore(drag.card, drag.after ? drag.target.nextSibling : drag.target);
+        else drag.col.appendChild(drag.card);
+        saveLayout();
+      }
       drag.card.classList.remove("dragging");
       document.body.classList.remove("is-dragging");
       clearMarks();
-      mainEl.querySelectorAll(".drop-zone").forEach((z) => z.remove());
       drag = null;
     };
     h.addEventListener("pointerup", end);
     h.addEventListener("pointercancel", end);
   });
-  // what is under the pointer: a drop zone, or a card (drop before/after it)
+  // what is under the pointer: a card (drop before/after it) or the free space of a column (drop at its end)
   function track() {
     const hit = document.elementFromPoint(drag.px, drag.py);
-    const zone = hit?.closest(".drop-zone");
-    const under = zone ? null : hit?.closest("main > .card[data-layout]");
+    const under = hit?.closest("main > .col > .card");
     clearMarks();
-    drag.zone = zone ? Number(zone.dataset.col) : null;
-    if (zone) zone.classList.add("hot");
     drag.target = under && under !== drag.card && !under.hidden ? under : null;
+    drag.col = drag.target ? null : hit?.closest("main > .col") || null;
     if (drag.target) {
       const r = drag.target.getBoundingClientRect();
       drag.after = drag.py > r.top + r.height / 2;
       drag.target.classList.add(drag.after ? "drop-after" : "drop-before");
-    }
+    } else if (drag.col) drag.col.classList.add("hot");
   }
-  $("#layout-reset").addEventListener("click", () => { localStorage.removeItem(orderKey(mode)); applyOrder(mode); });
+  $("#layout-reset").addEventListener("click", () => { localStorage.removeItem(LAYOUT_KEY); applyLayout(); });
 })();
-
 function applyMode(m) {
   mode = m;
   document.body.dataset.mode = m;
-  document.querySelectorAll("[data-layout]").forEach((el) => {
-    const entry = el.dataset.layout.split(" ").find((e) => e.split(":")[0] === m);
+  document.querySelectorAll("[data-show]").forEach((el) => {
+    const entry = el.dataset.show.split(" ").find((e) => e.replace("?", "") === m);
     el.dataset.optional = entry && entry.endsWith("?") ? "1" : "";
     el.hidden = !entry;
   });
-  applyOrder(m);
   document.querySelectorAll("[data-modes]").forEach((el) => (el.hidden = !el.dataset.modes.split(" ").includes(m)));
   set("flight-title", m === "vehicle" ? "Fahrzeug" : "Flug");
   $("#flight-ico").setAttribute("href", m === "vehicle" ? "#i-rover" : "#i-ship");
-  $("#mode-ico").setAttribute("href", { foot: "#i-person", flight: "#i-ship", vehicle: "#i-rover", mining: "#i-ore", idle: "#i-menu" }[m]);
+  $("#mode-ico").setAttribute("href", { foot: "#i-person", flight: "#i-ship", vehicle: "#i-rover", idle: "#i-menu" }[m]);
   set("integrity-title", m === "vehicle" ? "Zustand" : "Schilde & Rumpf");
   const fl = keyEls["fuel-label"];
   if (fl) fl.firstChild.textContent = m === "vehicle" ? "Treibstoff" : "Wasserstoff";
@@ -1572,13 +1558,7 @@ function renderContract() {
   } else if (saved) v = { contract_id: saved.contract_id, title: saved.title, giver_name: saved.giver,
           current_objective: saved.objective ? { text: saved.objective } : null,
           objectives_completed: saved.done, objectives_total: saved.total, ends_at_unix_ms: saved.ends };
-  const cc = document.getElementById("card-contract");
   card("card-contract", !!v);
-  // an active mission always goes to the top; without one the card keeps its normal place
-  if (!cc.hidden) {
-    const want = live && !savedOrder(mode) ? "-1" : cc.dataset.baseOrder || "";
-    if (cc.style.order !== want) cc.style.order = want;
-  }
   // paging and quick list
   const pos = entry ? list.indexOf(entry) : -1;
   $("#c-nav").hidden = list.length < 2;
@@ -2189,6 +2169,36 @@ const CONTROLS = [
   { id: "m-jettison", box: "#mine-laser", msg: "#mine-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
   { id: "atc", icon: "i-atc", label: "Lande-/Startfreigabe", once: "v_atc_request", word: "bei ATC anfragen", wide: true },
+  // salvage
+  { id: "s-flight", box: "#salv-modes", msg: "#salv-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
+  { id: "s-mode", box: "#salv-modes", msg: "#salv-msg", icon: "i-salvage", label: "Bergungsmodus", once: "v_set_salvage_mode", word: "wechseln", opmode: "SALVAGE" },
+  { id: "s-all", box: "#salv-heads", msg: "#salv-msg", label: "Alle Köpfe", once: "v_salvage_focus_all_heads", word: "wählen" },
+  { id: "s-left", box: "#salv-heads", msg: "#salv-msg", label: "Kopf links", once: "v_salvage_focus_left", word: "wählen" },
+  { id: "s-right", box: "#salv-heads", msg: "#salv-msg", label: "Kopf rechts", once: "v_salvage_focus_right", word: "wählen" },
+  { id: "s-frac", box: "#salv-heads", msg: "#salv-msg", label: "Fraktur", once: "v_salvage_focus_fracture", word: "Werkzeug" },
+  { id: "s-disint", box: "#salv-heads", msg: "#salv-msg", label: "Zerlegen", once: "v_salvage_focus_disintegrate", word: "Werkzeug" },
+  { id: "s-mod", box: "#salv-beam", msg: "#salv-msg", icon: "i-module", label: "Modifikator", once: "v_salvage_cycle_modifiers_focused", word: "wechseln" },
+  { id: "s-sp-dn", box: "#salv-beam", msg: "#salv-msg", label: "Abstand −", once: "v_salvage_decrease_beam_spacing", word: "Strahlen" },
+  { id: "s-sp-up", box: "#salv-beam", msg: "#salv-msg", label: "Abstand +", once: "v_salvage_increase_beam_spacing", word: "Strahlen" },
+  { id: "s-axis", box: "#salv-beam", msg: "#salv-msg", label: "Achse", once: "v_salvage_toggle_beam_spacing_axis", word: "drehen" },
+  { id: "s-gimbal", box: "#salv-beam", msg: "#salv-msg", label: "Gimbal", once: "v_salvage_toggle_gimbal_mode", word: "umschalten" },
+  { id: "s-center", box: "#salv-beam", msg: "#salv-msg", label: "Gimbal", once: "v_salvage_reset_gimbal", word: "zentrieren" },
+  { id: "s-tr-dn", box: "#salv-tractor", msg: "#salv-msg", icon: "i-tractor", label: "Traktor −", once: "tractor_beam_vehicle_decrease_distance", word: "näher" },
+  { id: "s-tr-up", box: "#salv-tractor", msg: "#salv-msg", icon: "i-tractor", label: "Traktor +", once: "tractor_beam_vehicle_increase_distance", word: "weiter" },
+  // combat
+  { id: "w-guns", box: "#wpn-ctl", msg: "#wpn-msg", icon: "i-weapons", label: "Waffenmodus", once: "v_set_guns_mode", word: "wechseln", opmode: "COMBAT" },
+  { id: "w-flight", box: "#wpn-ctl", msg: "#wpn-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
+  { id: "w-gimbal", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Gimbal", once: "v_weapon_gimbals_state_toggle", word: "fest/frei" },
+  { id: "w-stagger", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Staffelfeuer", once: "v_weapon_staggered_fire_toggle", word: "an/aus" },
+  { id: "w-leadlag", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Lead/Lag", once: "v_weapon_pip_toggle_lead_lag", word: "umschalten" },
+  { id: "w-hail", box: "#wpn-ctl2", msg: "#wpn-msg", label: "Funkruf", once: "v_target_hail", word: "an Ziel" },
+  // cargo
+  { id: "k-load", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-cargo", label: "Ladebereich", once: "v_atc_loading_area_request", word: "bei ATC anfragen", wide: true },
+  { id: "k-dock", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-dock", label: "Andocken", once: "v_toggle_docking_request", word: "anfragen" },
+  { id: "k-open", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_open_all_doors", word: "öffnen" },
+  { id: "k-close", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_close_all_doors", word: "schließen" },
+  { id: "k-jettison", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
+    word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
 ];
 let available = null; // action names the game offers (null = not loaded yet)
 let opMode = null; // operator mode of the seat (FLIGHT, SCANNING, MINING, ...)
@@ -2312,7 +2322,10 @@ function render(f) {
   else if (mode === "foot" && loco === "SEATED") badge = "Mitfahrer";
   else if (mode === "flight" && f.vehicle?.state?.flight?.state?.is_landed) badge = "Gelandet";
   else if (mode === "flight" && enumName(f.vehicle?.state?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_") === "TRAVELING") badge = "Quantum-Sprung";
-  $("#mode-text").textContent = badge;
+  const sx = detectSitu(f);
+  if (sx !== situ) applySitu(sx);
+  if (situ) badge += ` · ${SITU_TEXT[situ]}`;
+  if ($("#mode-text")._src !== badge) { $("#mode-text")._src = badge; $("#mode-text").textContent = badge; }
 
   // --- header / game
   set("seq", String(f.header?.sequence ?? "—"));
@@ -2322,7 +2335,7 @@ function render(f) {
 
   // --- actor
   const a = f.actor;
-  card("card-vitals", !!a);
+  $("#vbar").classList.toggle("absent", !a);
   const st = a?.state;
   set("player", st?.player_name || "—");
   const hier = (st?.location?.hierarchy || []).map((l) => (l.display_name || "").trim()).filter(Boolean);
@@ -2406,8 +2419,15 @@ function render(f) {
   if (mineCard.dataset.optional) {
     // in the normal views only for mining ships, or on foot where something can be mined (FPS)
     const miner = !!vs && !!pbData && (/mining/i.test(pbData.role || "") || "WeaponMining" in (pbData.groups || {}));
-    mineCard.hidden = mode === "foot" ? !resData : !miner;
+    mineCard.hidden = situ === "mining" ? false : mode === "foot" ? !resData : !miner;
   }
+  const role = pbData?.role || "";
+  const salv = document.getElementById("card-salvage");
+  if (salv.dataset.optional) salv.hidden = !(situ === "salvage" || (!!vs && /salvag/i.test(role)));
+  set("salv-mode", situ === "salvage" ? OPMODE.SALVAGE : "");
+  const cargo = document.getElementById("card-cargo");
+  if (cargo.dataset.optional) cargo.hidden = !(!!vs && /freight|cargo|haul|transport/i.test(role));
+  set("cargo-role", cargo.hidden ? "" : role);
   if (pbData && (!lastPbRender || performance.now() - lastPbRender > 500)) { lastPbRender = performance.now(); renderPowerBudget(vs); }
   const ins = vs?.flight?.instruments;
   const spd = num(ins?.speed);
@@ -2580,27 +2600,6 @@ function loop() {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-
-// ------------------------------------------------------------- masonry
-const ROW_PX = 2, GAP_PX = 14;
-function fitCard(cardEl) {
-  if (cardEl.hidden) return;
-  const h = cardEl.getBoundingClientRect().height;
-  const span = `span ${Math.max(1, Math.ceil((h + GAP_PX) / ROW_PX))}`;
-  if (cardEl.style.gridRowEnd !== span) cardEl.style.gridRowEnd = span;
-}
-// Fit in a later task, not inside the observer callback: changing the row span there triggers a
-// new resize in the same frame ("ResizeObserver loop completed ..."). A timer rather than
-// requestAnimationFrame, which stops in background tabs and left the layout stale.
-const pendingFit = new Set();
-let fitQueued = false;
-const masonry = new ResizeObserver((entries) => {
-  entries.forEach((e) => pendingFit.add(e.target));
-  if (fitQueued) return;
-  fitQueued = true;
-  setTimeout(() => { fitQueued = false; pendingFit.forEach(fitCard); pendingFit.clear(); }, 0);
-});
-document.querySelectorAll("main > .card").forEach((c) => { masonry.observe(c); fitCard(c); });
 
 </script>
 </body>

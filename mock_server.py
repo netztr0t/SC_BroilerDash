@@ -69,6 +69,7 @@ def build_frame(seq: int, now: float, start: float, over: dict | None = None) ->
     s.crew_role = t.ACTOR_CREW_ROLE_PILOT
     s.seat_name = "Pilotensitz"
     s.operator_mode = (t.ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION if 30 <= c < 60 else
+                       t.ACTOR_OPERATOR_MODE_COMBAT if 70 <= c < 95 else
                        t.ACTOR_OPERATOR_MODE_SCANNING if 95 <= c < 105 else
                        t.ACTOR_OPERATOR_MODE_MINING if 105 <= c < 120 else t.ACTOR_OPERATOR_MODE_FLIGHT)
     s.uec_balance = 1_284_550
@@ -277,6 +278,14 @@ class Service(api_pb2_grpc.GameTelemetryServiceServicer):
         "v_scanning_trigger_scan": None, "v_inc_scan_focus_level": None, "v_dec_scan_focus_level": None,
         "v_toggle_mining_laser_type": None, "v_mining_use_consumable1": None, "v_mining_use_consumable2": None,
         "v_mining_use_consumable3": None, "v_jettison_volatile_cargo": None,
+        **{name: None for name in (
+            "v_set_salvage_mode", "v_salvage_focus_all_heads", "v_salvage_focus_left", "v_salvage_focus_right",
+            "v_salvage_focus_fracture", "v_salvage_focus_disintegrate", "v_salvage_cycle_modifiers_focused",
+            "v_salvage_decrease_beam_spacing", "v_salvage_increase_beam_spacing", "v_salvage_toggle_beam_spacing_axis",
+            "v_salvage_toggle_gimbal_mode", "v_salvage_reset_gimbal",
+            "tractor_beam_vehicle_decrease_distance", "tractor_beam_vehicle_increase_distance",
+            "v_set_guns_mode", "v_weapon_gimbals_state_toggle", "v_weapon_staggered_fire_toggle",
+            "v_weapon_pip_toggle_lead_lag", "v_target_hail", "v_atc_loading_area_request", "v_toggle_docking_request")},
     }
 
     def __init__(self, offset: float = 0.0) -> None:

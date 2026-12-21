@@ -63,13 +63,29 @@ Der Mock spielt eine Schleife ab. Mit `--offset` springst du direkt an eine Stel
 |---|---|
 | 0 | Start, Flug |
 | 30 | Quantum-Sprung |
-| 70 | Gefecht |
+| 70 | Gefecht (Sitz im Waffenmodus) |
 | 95 | Scannen |
 | 105 | Abbau |
 | 120 | zu Fuß |
 | 136 | Bodenfahrzeug |
 
 Zwei Aufträge wechseln sich ab, damit Auftragswechsel und Revisionen getestet werden.
+
+## Layout
+
+Die Seite hat drei feste Spalten (`<div class="col">` in `main`): `local` (Vor Ort), `ship` (Schiff), `situ`
+(Situation). Die Vitalwerte stehen in der Kopfzeile (`#vbar`).
+
+- `data-show` an einer Kachel nennt die Ansichten (`foot`, `flight`, `vehicle`, `idle`), in denen sie erscheint.
+  Ein `?` dahinter heißt: nur, wenn es passt. Das entscheidet `render()`, z. B. Abbau nur für Mining-Schiffe
+  oder Orte mit Handabbau, Bergung und Fracht nach der Schiffsrolle aus dem Wiki.
+- Die Situation kommt aus dem Sitzmodus (`operator_mode`): Scannen/Mining → Abbau, Salvage → Bergung,
+  Combat/Turret/Missile → Waffen. Die passende Kachel bekommt `situ-on` und `order: -1`.
+- Eine Spalte ohne sichtbare Kachel klappt per CSS (`:has`) weg.
+- Drag & drop verschiebt die DOM-Knoten zwischen den Spalten; gespeichert wird die Anordnung aller Spalten in
+  `localStorage["sc-layout-cols"]`, für alle Ansichten gemeinsam.
+- Neue Schalter: Eintrag in `CONTROLS` (`index.html`) und die Aktion in `ALLOWED_ACTIONS` (`bridge.py`). Ein Knopf
+  erscheint nur, wenn das Spiel die Aktion anbietet.
 
 ## HTTP-Schnittstelle der Bridge
 
