@@ -406,6 +406,7 @@
   .ore-b.jobhit { animation: jobblink .45s ease-in-out 8, jobglow .45s ease-in-out 8; }
   @keyframes jobglow { 50% { background: rgba(61, 220, 151, .45); } }
   .ore-ks span.hit { animation: jobglow .45s ease-in-out 8; }
+  .qf-meter { margin-bottom: 12px; }
   .ore-note { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
   .ore-where { font-size: 11.5px; line-height: 1.5; margin-top: 3px; color: var(--ink-2); }
   .ore-where b { color: var(--ink); font-weight: 600; margin-right: 2px; }
@@ -926,7 +927,6 @@
       </div>
       <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
-      <div class="meter" id="m-qf" data-modes="flight"><div class="row"><span class="lbl">Quantum-Treibstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
     </div>
   </section>
@@ -934,6 +934,7 @@
     <h2><span class="ttl"><svg class="ico"><use href="#i-quantum"/></svg>Quantum-Antrieb</span> <span class="sub" data-k="qt-state">—</span></h2>
     <p class="absent-note">Kein Quantum-Antrieb verfügbar.</p>
     <div class="body">
+      <div class="meter qf-meter" id="m-qf"><div class="row"><span class="lbl">Quantum-Treibstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
       <div class="qroute" id="qroute" hidden>
         <div class="qr-line"><span class="qr-done"></span><span class="qr-dot from"></span><span class="qr-dot to"></span>
           <span class="qr-ship"><svg><use href="#i-ship"/></svg></span></div>

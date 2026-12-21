@@ -37,11 +37,11 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | Kachel | Inhalt |
 |---|---|
 | **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
-| **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Quantum-Treibstoff, Boost |
+| **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Boost |
 | **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki (eingeklappt, Klick klappt sie auf); alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
-| **Quantum-Antrieb** | Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
+| **Quantum-Antrieb** | Quantum-Treibstoff; Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
 | **Bergung** | Schalter für Bergungsmodus, Kopf-Auswahl, Fraktur/Zerlegen, Modifikator, Strahlabstand, Gimbal, Traktorstrahl |
