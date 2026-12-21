@@ -189,6 +189,6 @@ Die API ist laut CIG zwischen Patches nicht abwärtskompatibel. Fehlen nach eine
 - **Nie einchecken:** `passphrase.txt`, Spielernamen, Logdateien, Screenshots aus dem echten Spiel mit
   persönlichen Daten. Die `.gitignore` deckt die üblichen Fälle ab.
 - **Keine Spielgrafiken, Logos oder Modelle von CIG** im Repository. Bilder werden nur zur Laufzeit aus dem Wiki
-  geladen. Screenshots für die Doku entstehen mit `mock_server.py`, externe Bilder ausgeblendet.
+  geladen. Screenshots für die Doku entstehen mit `mock_server.py` und zeigen die so geladenen Bilder.
 - **An externe Dienste** nur Namen und IDs aus dem Spiel schicken, nie Spielerdaten.
 - **Aktionen:** nur auf ausdrücklichen Klick des Spielers, keine Automatisierung (CIG Developer Terms).

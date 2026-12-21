@@ -9,8 +9,8 @@ Schiff, Schilde, Vitalwerte, Standort, Auftrag, Quantum-Antrieb, Energie und Abb
 
 ![Dashboard im Flug](docs/bilder/dashboard-flug.webp)
 
-*Alle Bilder zeigen Testdaten aus `mock_server.py`. Schiffsbilder und Fraktionslogos, die das Dashboard zur
-Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
+*Die Telemetrie in den Bildern sind Testdaten aus `mock_server.py`. Schiffs-, Ausrüstungs- und Logobilder lädt das
+Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie gehören ihren Urhebern.*
 
 ---
 
