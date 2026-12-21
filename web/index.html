@@ -175,7 +175,8 @@
   .faction-img { flex: 0 0 64px; height: 64px; display: grid; place-items: center; }
   .faction-img img { max-width: 64px; max-height: 64px; object-fit: contain; }
   /* logos become a holo silhouette, so dark and colored logos read the same on the dark surface */
-  .faction.logo .faction-img img { filter: brightness(0) invert(1) drop-shadow(0 0 6px var(--accent-glow)); opacity: .9; }
+  /* one-colour SVG logos are drawn white in the accent glow; coloured badges (People's Alliance) keep their colours */
+  .faction.logo.mono .faction-img img { filter: brightness(0) invert(1) drop-shadow(0 0 6px var(--accent-glow)); opacity: .9; }
   .faction:not(.logo) .faction-img img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }
   .faction-txt { display: grid; gap: 2px; min-width: 0; }
   .faction-txt small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
@@ -1835,6 +1836,7 @@ function loadFaction(name) {
     img.alt = d.title || key;
     img.src = d.image;
     box.classList.toggle("logo", !!d.logo);
+    box.classList.toggle("mono", !!d.logo && /\.svg/i.test(d.image));
     box.querySelector("b").textContent = key;
     box.href = d.page;
     box.title = `${d.title} auf starcitizen.tools – Bild © Cloud Imperium Games`;
