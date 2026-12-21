@@ -23,6 +23,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
   - [Aufbau und Ansichten](#aufbau-und-ansichten)
   - [Auftrag](#auftrag)
   - [Energie & Steuerung](#energie--steuerung)
+  - [Raketenwarnung](#raketenwarnung)
   - [Abbau: Signatur-Rechner, Scan-Ergebnis, Bruch-Rechner](#abbau-signatur-rechner-scan-ergebnis-bruch-rechner)
   - [Seiten anpassen, Sprache, Einheiten](#seiten-anpassen-sprache-einheiten)
   - [Tablet oder Handy](#tablet-oder-handy)
@@ -45,6 +46,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 | **Quantum-Antrieb** | Quantum-Treibstoff; Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
+| **Raketenwarnung** | Meldet das Schiff eine anfliegende Rakete: großes rotes Banner über allem, roter pulsierender Rand und Alarmton, bis die Warnung endet |
 | **Bergung** | Schalter für Bergungsmodus, Kopf-Auswahl, Fraktur/Zerlegen, Modifikator, Strahlabstand, Gimbal, Traktorstrahl |
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen die Module, die im Bruch-Rechner je Schiff eingestellt sind), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität), Bruch-Rechner: reicht dein Laser für diesen Stein? |
@@ -56,7 +58,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 
 <table>
 <tr>
-<td width="62%"><img src="docs/bilder/dashboard-kampf.webp" alt="Gefecht mit Warnungen"><br><em>Im Gefecht: Schilde nach Seiten, Warnungen bei Treibstoff und Temperatur, Rohstoffe am Mond</em></td>
+<td width="62%"><img src="docs/bilder/dashboard-kampf.webp" alt="Gefecht mit Warnungen"><br><em>Im Gefecht: Raketenwarnung, Schilde nach Seiten, Warnungen bei Treibstoff und Temperatur</em></td>
 <td width="38%"><img src="docs/bilder/abbau-scan.webp" alt="Abbau mit Scan-Ergebnis"><br><em>Abbau: Scan-Ergebnis und Signatur-Rechner</em></td>
 </tr>
 </table>
@@ -212,6 +214,19 @@ Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eing
 - Unter *Ausstattung* kannst du eigene Kraftwerke, Schildgeneratoren und Kühler eintragen; sie werden im Browser
   gespeichert.
 - Die aktuelle Pip-Verteilung liefert die API nicht. Umverteilen geht nur im Spiel.
+
+### Raketenwarnung
+
+Sobald die Raketen-Warnleuchte des Schiffs angeht, erscheint oben ein großes rotes Banner, und der Bildschirmrand
+pulsiert rot. Das gilt auf jeder Seite und auch auf dem Tablet.
+- **Blinkt** die Leuchte im Spiel, steht da „RAKETE IM ANFLUG“; leuchtet sie dauerhaft, „RAKETENWARNUNG“.
+- Darunter: verbleibende Flares und Störsender und wie lange die Warnung schon läuft.
+- **Alarmton** alle knapp eine Sekunde, unabhängig vom Ton-Häkchen beim Abbau. „Ton aus“ im Banner schaltet ihn
+  für diese Warnung stumm. Browser spielen Töne erst nach dem ersten Klick auf die Seite.
+- Endet die Warnung, verschwindet alles von selbst.
+
+> Die Telemetrie meldet nur die Warnleuchte: keine Entfernung, keine Richtung, keine Zahl der Raketen. Täuschkörper
+> auslösen kann das Dashboard nicht; das Spiel bietet dafür keine Aktion an.
 
 ### Abbau: Signatur-Rechner, Scan-Ergebnis, Bruch-Rechner
 

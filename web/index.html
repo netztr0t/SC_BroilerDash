@@ -614,7 +614,23 @@
   .log .empty { color: var(--ink-2); border: none; }
 
   /* Context layouts: a card shows only in the modes its data-show lists (see applyMode) */
-  .card[hidden], [data-modes][hidden], #shield-box[hidden], #ann[hidden] { display: none !important; }
+  .card[hidden], [data-modes][hidden], #shield-box[hidden], #ann[hidden], #msl[hidden], #msl-edge[hidden] { display: none !important; }
+  /* incoming missile: big red banner on top of everything, red pulsing edge round the screen */
+  #msl { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 90; width: min(620px, 94vw);
+         display: flex; align-items: center; gap: 16px; padding: 14px 20px; color: #fff;
+         background: #8c0000; border: 2px solid #ff4a3d; border-radius: 8px;
+         box-shadow: 0 0 36px rgba(255, 40, 30, .65); animation: mslbg .5s ease-in-out infinite alternate; }
+  #msl .ico { width: 48px; height: 48px; flex: none; stroke: #fff; }
+  #msl .msl-t { flex: 1; min-width: 0; }
+  #msl b { display: block; font-size: clamp(22px, 4.2vw, 38px); font-weight: 700; letter-spacing: .08em; line-height: 1.1; }
+  #msl span { display: block; margin-top: 4px; font-size: 14px; letter-spacing: .03em; color: #ffd9d5; font-variant-numeric: tabular-nums; }
+  #msl button { flex: none; background: rgba(0, 0, 0, .35); color: #fff; border: 1px solid rgba(255, 255, 255, .5); border-radius: 4px;
+                padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  #msl-edge { position: fixed; inset: 0; z-index: 89; pointer-events: none; box-shadow: inset 0 0 0 4px #ff3b30, inset 0 0 120px rgba(255, 30, 20, .55);
+              animation: mslpulse .5s ease-in-out infinite alternate; }
+  @keyframes mslpulse { from { opacity: 1; } to { opacity: .55; } }
+  @keyframes mslbg { from { background: #8c0000; } to { background: #d0140c; } }
+  @media (prefers-reduced-motion: reduce) { #msl, #msl-edge { animation: none; } }
   #mode { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
           background: rgba(var(--acc-rgb),.18); border: 1px solid rgba(var(--acc-rgb),.6); white-space: nowrap; }
   .path { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
@@ -938,6 +954,10 @@
 </style>
 </head>
 <body>
+<div id="msl-edge" hidden></div>
+<div id="msl" role="alert" hidden><svg class="ico"><use href="#i-missile"/></svg>
+  <div class="msl-t"><b id="msl-t">RAKETE IM ANFLUG</b><span id="msl-sub"></span></div>
+  <button type="button" id="msl-mute">Ton aus</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- Own line icons (not game artwork) -->
   <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M12 7.5 16.5 10v5L12 17.5 7.5 15v-5z"/><path d="M12 2.5v5M21 7.5 16.5 10M3 7.5 7.5 10"/></symbol>
@@ -959,6 +979,7 @@
   <symbol id="i-thrust" viewBox="0 0 24 24"><path d="M8 3h8l-1 6H9z"/><path d="M9 9 7 13h10l-2-4"/><path d="M9.5 15.5 12 21l2.5-5.5M7 15l-1 3M17 15l1 3"/></symbol>
   <symbol id="i-events" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2.5"/><path d="M12 1.5v1.5M22.5 12H21"/></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3.5 20.5 20.5 3.5"/><path d="M3.5 13a9.5 9.5 0 0 1 7.5 7.5"/><path d="M3.5 7.5a15 15 0 0 1 13 13"/><circle cx="3.8" cy="20.2" r="1"/></symbol>
+  <symbol id="i-missile" viewBox="0 0 24 24"><path d="M4 20l3-1 10.5-10.5a3.5 3.5 0 0 0-5-5L2 14l-1 3"/><path d="M14 6l4 4"/><path d="M5.5 13.5l5 5"/><path d="M3 21l3.5-3.5"/></symbol>
   <symbol id="i-laser" viewBox="0 0 24 24"><rect x="2.5" y="9" width="7" height="6"/><path d="M9.5 12h11"/><path d="M17 8.5l3.5 3.5-3.5 3.5"/></symbol>
   <symbol id="i-module" viewBox="0 0 24 24"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-jettison" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="8"/><path d="M12 11.5v9M8.5 17l3.5 3.5 3.5-3.5"/></symbol>
@@ -2601,8 +2622,8 @@ let jobFlashed = 0;
 let audioCtx = null;
 const soundOn = () => localStorage.getItem("sc-job-sound") !== "0";
 document.addEventListener("pointerdown", () => { if (!audioCtx) try { audioCtx = new AudioContext(); } catch { /* no audio */ } else audioCtx.resume(); }, { capture: true });
-function tone(notes, type, vol, len) {
-  if (!soundOn() || !audioCtx) return;
+function tone(notes, type, vol, len, always = false) {
+  if (!(always || soundOn()) || !audioCtx) return;
   const t0 = audioCtx.currentTime + 0.02;
   for (const [f, at] of notes) {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -3616,6 +3637,35 @@ const MAKERS = [[/\bdrake\b|\bdrak_/i, "drake"], [/\banvil\b|\banvl_/i, "anvil"]
   [/\bargo\b|\bargo_/i, "argo"], [/consolidated outland|\bcnou_/i, "cnou"], [/\bkruger\b|\bkrig_/i, "kruger"],
   [/roberts space|\brsi\b|\brsi_/i, "rsi"], [/\besperia\b|\bespr_/i, "esperia"]];
 function makerTheme(text) { for (const [re, key] of MAKERS) if (re.test(text)) return key; return ""; }
+// ---- incoming missile: the telemetry has only the warning light (no distance, no direction)
+let mslSince = 0, mslMuted = false, mslTimer = null;
+const mslSound = () => tone([[1046, 0], [784, 0.17], [1046, 0.34], [784, 0.51]], "sawtooth", 0.28, 0.15, true);
+function missileAlert(state, cm) {
+  const on = /^(MINOR|MAJOR)_(ON|FLASHING)$/.test(state || "");
+  const box = $("#msl");
+  if (!on) {
+    if (mslSince) { mslSince = 0; mslMuted = false; clearInterval(mslTimer); mslTimer = null; box.hidden = true; $("#msl-edge").hidden = true; }
+    return;
+  }
+  if (!mslSince) {
+    mslSince = Date.now();
+    box.hidden = false; $("#msl-edge").hidden = false;
+    $("#msl-mute").textContent = t("Ton aus", "Mute");
+    if (!mslMuted) mslSound();
+    mslTimer = setInterval(() => { if (!mslMuted) mslSound(); }, 900);
+  }
+  const flash = /FLASHING/.test(state);
+  const title = flash ? t("RAKETE IM ANFLUG", "MISSILE INCOMING") : t("RAKETENWARNUNG", "MISSILE WARNING");
+  if ($("#msl-t").textContent !== title) $("#msl-t").textContent = title;
+  const secs = Math.round((Date.now() - mslSince) / 1000);
+  const sub = t(`Täuschkörper auslösen! Flares ${cm("COUNTERMEASURE_TYPE_DECOY")} · Störsender ${cm("COUNTERMEASURE_TYPE_NOISE")} · seit ${secs} s`,
+    `Fire countermeasures! Flares ${cm("COUNTERMEASURE_TYPE_DECOY")} · noise ${cm("COUNTERMEASURE_TYPE_NOISE")} · for ${secs} s`);
+  if ($("#msl-sub").textContent !== sub) $("#msl-sub").textContent = sub;
+}
+$("#msl-mute").addEventListener("click", () => {
+  mslMuted = !mslMuted;
+  $("#msl-mute").textContent = mslMuted ? t("Ton an", "Unmute") : t("Ton aus", "Mute");
+});
 function render(f) {
   updateMode(f);
   // mode badge with a little more detail
@@ -3852,6 +3902,7 @@ function render(f) {
   const cm = (type) => { const e = (w?.countermeasures || []).find((x) => x.type === type); return e ? String(e.amount ?? 0) : "—"; };
   set("decoy", cm("COUNTERMEASURE_TYPE_DECOY"));
   set("noise", cm("COUNTERMEASURE_TYPE_NOISE"));
+  missileAlert(hasVeh ? enumName(an?.misl, "ANNUNCIATOR_STATE_") : "", cm);
   renderWeaponList(list);
 
   for (const e of f.events?.events || []) logEvent(e.type);
