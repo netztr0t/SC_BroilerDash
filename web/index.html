@@ -54,7 +54,6 @@
   .stage > main { flex: 1 1 auto; min-width: 0; }
   .rail { position: sticky; top: 0; flex: 0 0 106px; box-sizing: border-box; max-height: 100vh; overflow-y: auto;
           display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 14px 0; }
-  .rail .pw.na { opacity: .38; cursor: default; }
   .rail-pin { align-self: flex-end; display: flex; padding: 4px; background: none; border: 1px solid transparent; border-radius: 4px;
               color: var(--ink-2); cursor: pointer; }
   .rail-pin .ico { width: 16px; height: 16px; transform: rotate(35deg); transition: transform .15s; }
@@ -65,36 +64,11 @@
   .rail:not(.pinned).idle { flex-basis: 44px; }
   .rail:not(.pinned).idle > .pw { display: none; }
   .rail:not(.pinned).idle .rail-pin { align-self: center; }
-  .rail .pw.na:hover { border-color: rgba(255, 255, 255, .13); background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%); }
-  /* real square keys: bevel, shadow underneath, a status lamp in the corner */
-  .rail .pw { position: relative; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px;
-              aspect-ratio: 1; padding: 6px 3px; flex: 0 0 auto; clip-path: none; border-radius: 7px; color: var(--ink-2);
-              background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%);
-              border: 1px solid rgba(255, 255, 255, .13); border-bottom-color: rgba(0, 0, 0, .6);
-              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55);
-              transition: transform .06s, box-shadow .06s, background .15s; }
-  .rail .pw::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%;
-                     background: #3a3f4a; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .6); }
-  .rail .pw:hover { border-color: rgba(var(--acc-rgb), .6); background: linear-gradient(180deg, #313744 0%, #1e232c 55%, #14171e 100%); }
-  .rail .pw:active:not(:disabled), .rail .pw.pending { transform: translateY(2px);
-              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 2px 6px rgba(0, 0, 0, .5), 0 1px 0 #06070a, 0 2px 4px rgba(0, 0, 0, .5); }
-  .rail .pw.on { color: var(--accent); border-color: rgba(var(--acc-rgb), .75);
-                 background: linear-gradient(180deg, rgba(var(--acc-rgb), .30) 0%, rgba(var(--acc-rgb), .12) 55%, rgba(var(--acc-rgb), .05) 100%), #14171d;
-                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55),
-                             0 0 16px rgba(var(--acc-rgb), .28); }
-  .rail .pw.on::after { background: var(--accent); box-shadow: 0 0 4px var(--accent), 0 0 10px var(--accent-glow); }
-  .rail .pw.on b { color: #fff; }
-  .rail .pw > span { min-width: 0; }
-  .rail .pw .ico { width: 32px; height: 32px; flex: 0 0 32px; }
-  .rail .pw b { font-size: 11px; letter-spacing: .06em; }
-  .rail .pw .st { font-size: 9px; letter-spacing: .04em; margin-top: 2px; }
-  .rail .pw.on .st::before, .rail .pw.off .st::before { content: none; }
-  .rail .pw.off .ico { opacity: .7; }
   @media (max-width: 640px) {
     .stage { flex-direction: column; align-items: stretch; }
     .rail { order: 2; position: sticky; top: auto; bottom: 0; flex: none; flex-direction: row; max-height: none; overflow-x: auto;
             padding: 8px; background: var(--surface); backdrop-filter: blur(8px); border-top: 1px solid var(--border); z-index: 6; }
-    .rail .pw { flex: 1 0 72px; padding: 6px 3px; }
+    .rail .pw { flex: 1 0 72px; width: auto; }
     .rail .pw .ico { width: 26px; height: 26px; flex-basis: 26px; }
   }
   /* pages: on foot, and four flight pages; each with its own tiles */
@@ -342,7 +316,7 @@
   .mod-in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
   .mod-in input { min-width: 0; background: rgba(0, 0, 0, .3); border: 1px solid var(--border); color: var(--ink); font: inherit; padding: 4px 6px; border-radius: 3px; }
   .mod-note { color: var(--ink-2); margin: 4px 0 0; font-size: 11px; }
-  .mine-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .mine-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
   .mine-row:not(:has(.pw:not([hidden]))) { display: none; }
   .pw.danger { border-color: rgba(255, 176, 32, .45); }
   .pw.danger b, .pw.danger .ico { color: var(--warning); }
@@ -770,30 +744,39 @@
   .gear-row small { grid-column: 1 / -1; color: var(--ink-2); font-size: 11.5px; }
   .gear-row .n { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 4px; }
   .gear .note { color: var(--ink-2); font-size: 12px; }
-  .pw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .pw { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: rgba(0, 0, 0, .3);
-        border: 1px solid var(--border); color: var(--ink-2); font: inherit; cursor: pointer; text-align: left;
-        clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); transition: background .15s; }
-  .pw .ico { width: 26px; height: 26px; }
-  .pw b { display: block; color: #fff; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
-  .pw .st { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-top: 2px; }
-  .pw:hover { border-color: var(--accent); background: rgba(var(--acc-rgb), .08); }
-  .pw.on { border-color: var(--accent); background: rgba(var(--acc-rgb), .15); color: var(--accent);
-           box-shadow: inset 0 0 18px rgba(var(--acc-rgb), .18); }
-  .pw.on .st::before { content: "◆ "; }
-  .pw.off .st::before { content: "◇ "; }
-  .pw.pending { opacity: .55; cursor: progress; }
+  .pw-grid, .pw-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pw-row { margin-top: 8px; }
+  .pw { display: flex; width: 92px; height: 92px; overflow: hidden; box-sizing: border-box; font: inherit; cursor: pointer; }
+  .pw b { display: block; color: #fff; font-weight: 500; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+  .pw .st { display: block; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; }
+  /* every switch is the same square key as in the rail: bevel, shadow underneath, a status lamp in the corner */
+  .pw { position: relative; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px;
+              aspect-ratio: 1; padding: 6px 3px; flex: 0 0 auto; clip-path: none; border-radius: 7px; color: var(--ink-2);
+              background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%);
+              border: 1px solid rgba(255, 255, 255, .13); border-bottom-color: rgba(0, 0, 0, .6);
+              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55);
+              transition: transform .06s, box-shadow .06s, background .15s; }
+  .pw::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%;
+                     background: #3a3f4a; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .6); }
+  .pw:hover { border-color: rgba(var(--acc-rgb), .6); background: linear-gradient(180deg, #313744 0%, #1e232c 55%, #14171e 100%); }
+  .pw:active:not(:disabled), .pw.pending { transform: translateY(2px);
+              box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 2px 6px rgba(0, 0, 0, .5), 0 1px 0 #06070a, 0 2px 4px rgba(0, 0, 0, .5); }
+  .pw.on { color: var(--accent); border-color: rgba(var(--acc-rgb), .75);
+                 background: linear-gradient(180deg, rgba(var(--acc-rgb), .30) 0%, rgba(var(--acc-rgb), .12) 55%, rgba(var(--acc-rgb), .05) 100%), #14171d;
+                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -3px 0 rgba(0, 0, 0, .35), 0 3px 0 #06070a, 0 6px 12px rgba(0, 0, 0, .55),
+                             0 0 16px rgba(var(--acc-rgb), .28); }
+  .pw.on::after { background: var(--accent); box-shadow: 0 0 4px var(--accent), 0 0 10px var(--accent-glow); }
+  .pw.on b { color: #fff; }
+  .pw > span { min-width: 0; }
+  .pw .ico { width: 32px; height: 32px; flex: 0 0 32px; }
+  .pw b { font-size: 11px; letter-spacing: .06em; }
+  .pw .st { font-size: 9px; letter-spacing: .04em; margin-top: 2px; }
+  .pw.on .st::before, .pw.off .st::before { content: none; }
+  .pw.off .ico { opacity: .7; }
+  .pw.na { opacity: .38; cursor: default; }
+  .pw.na:hover { border-color: rgba(255, 255, 255, .13); background: linear-gradient(180deg, #2b303b 0%, #1a1e26 55%, #12151b 100%); }
+  .pw.pending { cursor: progress; }
   .pw[hidden] { display: none; }
-  .pw-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .pw.small { padding: 6px 12px; flex: 1 1 auto; justify-content: center; text-align: center; }
-  .pw.small b { font-size: 11px; }
-  .pw.small .st { font-size: 10px; }
-  .pw.small .ico { width: 18px; height: 18px; flex: 0 0 18px; }
-  .pw.small { gap: 7px; text-align: left; }
-  /* landing/takeoff clearance: its own full-width row */
-  .pw.wide { flex: 1 1 100%; padding: 10px 14px; gap: 12px; }
-  .pw.wide .ico { width: 24px; height: 24px; flex-basis: 24px; }
-  .pw.wide b { font-size: 12.5px; }
   /* power budget: one block per power segment of the power plant */
   .pb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
   .pb[hidden] { display: none; }
@@ -1342,7 +1325,7 @@ const EXACT = {
   "Flugmodus": "Flight mode", "Scanmodus": "Scan mode", "Miningmodus": "Mining mode", "wechseln": "switch",
   "Scan": "Scan", "Fokus −": "Focus −", "Fokus +": "Focus +", "Stufe": "level", "Lasertyp": "Laser type",
   "Modul 1": "Module 1", "Modul 2": "Module 2", "Modul 3": "Module 3", "aktivieren": "activate",
-  "Fracht abwerfen": "Jettison cargo", "flüchtige Fracht": "volatile cargo", "Signatur-Rechner": "Signature calculator",
+  "Fracht abwerfen": "Jettison cargo", "Abwerfen": "Jettison", "Flüchtige Fracht abwerfen": "Jettison volatile cargo", "flüchtige Fracht": "volatile cargo", "Signatur-Rechner": "Signature calculator",
   "Signatur vom Radar, z. B. 7770": "Signature from the radar, e.g. 7770", "Leeren": "Clear", "Scannen": "Scanning",
   "Betanken": "Refuelling", "Bergung": "Salvage", "Mining-Laser": "Mining laser",
   "Für diesen Ort sind keine Rohstoffdaten bekannt.": "No resource data is known for this place.",
@@ -2904,7 +2887,7 @@ const CONTROLS = [
   { id: "m-mod1", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 1", once: "v_mining_use_consumable1", word: "aktivieren" },
   { id: "m-mod2", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 2", once: "v_mining_use_consumable2", word: "aktivieren" },
   { id: "m-mod3", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 3", once: "v_mining_use_consumable3", word: "aktivieren" },
-  { id: "m-jettison", box: "#mine-laser", msg: "#mine-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
+  { id: "m-jettison", box: "#mine-laser", msg: "#mine-msg", icon: "i-jettison", label: "Abwerfen", title: "Flüchtige Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
   { id: "atc", rail: true, icon: "i-atc", label: "ATC", once: "v_atc_request", word: "Freigabe", title: "Lande-/Startfreigabe bei ATC anfragen" },
   // salvage
@@ -2935,7 +2918,7 @@ const CONTROLS = [
   { id: "k-dock", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-dock", label: "Andocken", once: "v_toggle_docking_request", word: "anfragen" },
   { id: "k-open", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_open_all_doors", word: "öffnen" },
   { id: "k-close", box: "#cargo-ctl", msg: "#cargo-msg", label: "Türen", once: "v_close_all_doors", word: "schließen" },
-  { id: "k-jettison", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
+  { id: "k-jettison", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-jettison", label: "Abwerfen", title: "Flüchtige Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
 ];
 let available = null; // action names the game offers (null = not loaded yet)
