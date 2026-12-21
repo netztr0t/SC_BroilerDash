@@ -278,6 +278,30 @@
   .c-objs li.done::before { content: "✓"; color: var(--good, #3ddc97); }
   .c-objs li.failed::before { content: "✕"; color: var(--critical, #ff5a5a); }
   .c-state.ended { color: var(--ink-2); }
+  .qroute { margin: 2px 0 12px; }
+  .qr-line { position: relative; height: 34px; margin: 0 9px; }
+  .qr-line::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; border-top: 2px dashed var(--border); }
+  .qr-done { position: absolute; left: 0; top: 15px; height: 4px; width: 0; background: var(--accent); border-radius: 2px;
+             box-shadow: 0 0 10px var(--accent-glow); transition: width .9s linear; }
+  .qr-dot { position: absolute; top: 10px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+            border: 2px solid var(--accent); background: var(--bg, #04121b); box-sizing: border-box; }
+  .qr-dot.from { left: 0; background: var(--accent); }
+  .qr-dot.to { left: 100%; box-shadow: 0 0 0 3px rgba(79, 216, 255, .18); }
+  .qr-ship { position: absolute; top: 4px; left: 0; width: 26px; height: 26px; margin-left: -13px; transition: left .9s linear; }
+  .qr-ship svg { width: 26px; height: 26px; transform: rotate(90deg); fill: #fff; stroke: var(--accent); stroke-width: 1;
+                 filter: drop-shadow(0 0 6px var(--accent-glow)); }
+  .qroute.wait .qr-ship svg { fill: none; }
+  .qr-names { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .qr-names span { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qr-names span:last-child { text-align: right; color: #fff; font-weight: 600; }
+  .qr-names small { display: block; color: var(--ink-2); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 400; }
+  .qr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .qr-stats div { border: 1px solid var(--grid); border-radius: 4px; padding: 5px 7px; }
+  .qr-stats .k { display: block; color: var(--ink-2); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+  .qr-stats .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .qr-stats .v.big { color: var(--accent); }
+  .qr-stats .v small { font-size: 10.5px; font-weight: 400; color: var(--ink-2); margin-left: 2px; }
+  .qr-note { margin-top: 6px; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .c-ores { margin: 12px 0 12px; border-top: 1px solid var(--grid); padding-top: 10px; display: grid; gap: 8px; }
   .c-ores .k { display: block; color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
   .ore-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
@@ -746,7 +770,18 @@
     <h2><span class="ttl"><svg class="ico"><use href="#i-quantum"/></svg>Quantum-Antrieb</span> <span class="sub" data-k="qt-state">—</span></h2>
     <p class="absent-note">Kein Quantum-Antrieb verfügbar.</p>
     <div class="body">
-      <dl class="kv">
+      <div class="qroute" id="qroute" hidden>
+        <div class="qr-line"><span class="qr-done"></span><span class="qr-dot from"></span><span class="qr-dot to"></span>
+          <span class="qr-ship"><svg><use href="#i-ship"/></svg></span></div>
+        <div class="qr-names"><span class="qr-from"></span><span class="qr-to"></span></div>
+        <div class="qr-stats">
+          <div><span class="k">Ankunft in</span><span class="v big qr-eta">—</span></div>
+          <div><span class="k">Restdistanz</span><span class="v qr-left">—</span></div>
+          <div><span class="k">Tempo</span><span class="v qr-speed">—</span></div>
+        </div>
+        <div class="qr-note"></div>
+      </div>
+      <dl class="kv" id="qt-kv">
         <dt>Ziel</dt><dd data-k="qt-dest">—</dd>
         <dt>Ankunft in</dt><dd data-k="qt-eta">—</dd>
         <dt>Restdistanz</dt><dd data-k="qt-dist">—</dd>
@@ -909,7 +944,7 @@ const EXACT = {
   "jetzt": "now", "Spitze": "Peak",
   // quantum
   "Quantum-Antrieb": "Quantum drive", "Kein Quantum-Antrieb verfügbar.": "No quantum drive available.", "Ziel": "Destination",
-  "Ankunft in": "Arrival in", "Restdistanz": "Distance left", "Kalibrierung": "Calibration", "Bereit": "Ready", "Ausrichten": "Aligning",
+  "Ankunft in": "Arrival in", "Restdistanz": "Distance left", "Tempo": "Speed", "Kalibrierung": "Calibration", "Bereit": "Ready", "Ausrichten": "Aligning",
   "Im Sprung": "Jumping", "Abkühlen": "Cooling down",
   // systems
   "Systeme": "Systems", "Energie": "Power", "Flugassistenz (IFCS)": "Flight assists (IFCS)", "Warnung": "Warning", "Alarm": "Alarm",
@@ -2220,6 +2255,54 @@ function renderPower(vs) {
 loadActions();
 setInterval(loadActions, 60_000);
 
+// ---- quantum route: the API gives no coordinates, only the target, the ETA and the distance left.
+// The departure is where the player was when the drive started to align; the full length is the
+// first distance left seen in the jump. A reload keeps the trip (sessionStorage).
+let qtTrip = JSON.parse(sessionStorage.getItem("sc-qt-trip") || "null"), qtHere = "";
+if (qtTrip && Date.now() - (qtTrip.end || qtTrip.lastT || 0) > 30000) qtTrip = null; // from a jump long ago
+const C_LIGHT = 299792458;
+function qtRoute(qs, qt, hier) {
+  const box = $("#qroute"), now = Date.now();
+  const dest = qt?.destination?.display_name || "";
+  const d = num(qt?.remaining_distance_m), eta = num(qt?.eta_seconds);
+  if (qs !== "TRAVELING" && hier.length) qtHere = hier[hier.length - 1];
+  if (qs === "TRAVELING" && ok(d)) {
+    if (!qtTrip || qtTrip.dest !== dest || qtTrip.end || d > qtTrip.total * 1.02)
+      qtTrip = { dest, from: qtTrip && !qtTrip.end && qtTrip.dest === dest ? qtTrip.from : qtHere, total: d, start: now, guess: !qtHere };
+    if (qtTrip.lastD !== undefined && now - qtTrip.lastT > 400) {
+      const v = (qtTrip.lastD - d) / ((now - qtTrip.lastT) / 1000);
+      if (v > 0) qtTrip.v = qtTrip.v ? qtTrip.v * 0.6 + v * 0.4 : v;
+    }
+    if (qtTrip.lastD === undefined || now - qtTrip.lastT > 400) { qtTrip.lastD = d; qtTrip.lastT = now; }
+    qtTrip.d = d; qtTrip.eta = eta;
+  } else if (qtTrip && !qtTrip.end && qs !== "TRAVELING") { qtTrip.end = now; qtTrip.d = 0; qtTrip.eta = 0; }
+  // the arrival stays on screen for a while, until the next jump starts to align
+  if (qtTrip?.end && (now - qtTrip.end > 90000 || qs === "ALIGNING")) qtTrip = null;
+  sessionStorage.setItem("sc-qt-trip", JSON.stringify(qtTrip));
+  const aligning = qs === "ALIGNING" && dest;
+  const show = !!qtTrip || aligning;
+  box.hidden = !show;
+  $("#qt-kv").style.display = show ? "none" : "";
+  if (!show) return;
+  const trip = qtTrip || { dest, from: qtHere, total: 0, d: 0 };
+  const frac = qtTrip ? (qtTrip.end ? 1 : Math.max(0, Math.min(1, 1 - trip.d / trip.total))) : 0;
+  box.classList.toggle("wait", !qtTrip);
+  box.querySelector(".qr-done").style.width = `${frac * 100}%`;
+  box.querySelector(".qr-ship").style.left = `${frac * 100}%`;
+  const name = (k, label, v) => { const el = box.querySelector(k); const html = `<small>${label}</small>${esc(v || "—")}`; if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+  name(".qr-from", t("Absprung", "Departure"), trip.from || t("unbekannt", "unknown"));
+  name(".qr-to", t("Ziel", "Destination"), trip.dest || dest);
+  const v = trip.v;
+  box.querySelector(".qr-eta").textContent = trip.end ? t("da", "arrived") : qtTrip ? duration(trip.eta) : "—";
+  box.querySelector(".qr-left").textContent = qtTrip ? distance(trip.d) : "—";
+  const sp = !trip.end && v ? `${de(v / 1e3, v >= 1e6 ? 0 : 1)}<small>km/s</small>` : "—", spEl = box.querySelector(".qr-speed");
+  if (spEl._h !== sp) { spEl._h = sp; spEl.innerHTML = sp; }
+  const note = !qtTrip ? t("Richtet aus … Der Sprung beginnt, sobald der Antrieb kalibriert ist.", "Aligning … the jump starts once the drive is calibrated.")
+    : trip.end ? t(`Angekommen · Strecke ${distance(trip.total)} in ${duration((trip.end - trip.start) / 1000)}`, `Arrived · ${distance(trip.total)} in ${duration((trip.end - trip.start) / 1000)}`)
+    : t(`${de(frac * 100, 0)} % geschafft · Strecke ${distance(trip.total)}${trip.guess ? " (ab Seitenstart)" : ""}${v ? ` · ${de(v / C_LIGHT * 100, 1)} % Lichtgeschw.` : ""}`,
+        `${de(frac * 100, 0)} % done · route ${distance(trip.total)}${trip.guess ? " (since page load)" : ""}${v ? ` · ${de(v / C_LIGHT * 100, 1)} % of light speed` : ""}`);
+  box.querySelector(".qr-note").textContent = note;
+}
 function render(f) {
   updateMode(f);
   // mode badge with a little more detail
@@ -2400,6 +2483,7 @@ function render(f) {
   set("qt-dest", qt?.destination?.display_name || "—");
   set("qt-eta", qs === "TRAVELING" ? duration(num(qt?.eta_seconds)) : "—");
   set("qt-dist", qs === "TRAVELING" ? distance(num(qt?.remaining_distance_m)) : "—");
+  qtRoute(qs, qt, hier);
   meter("m-qspool", num(qt?.spool_ratio), pct(num(qt?.spool_ratio)));
   meter("m-qcal", num(qt?.calibration_ratio), pct(num(qt?.calibration_ratio)));
 

@@ -41,7 +41,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Vitalwerte** | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls, Umgebung (Temperatur, Strahlung, Atemluft) |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki; alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
-| **Quantum-Antrieb** | Ziel, Ankunft, Restdistanz, Spool und Kalibrierung |
+| **Quantum-Antrieb** | Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste |
 | **Abbau** | Mining-Schalter, Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
