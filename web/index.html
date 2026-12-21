@@ -680,6 +680,12 @@
   /* power budget: one block per power segment of the power plant */
   .pb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
   .pb[hidden] { display: none; }
+  .pb > summary { cursor: pointer; list-style: none; }
+  .pb > summary::-webkit-details-marker { display: none; }
+  .pb > summary > small::before { content: "▸ "; color: var(--accent); display: inline-block; transition: transform .15s; }
+  .pb[open] > summary > small::before { transform: rotate(90deg); }
+  .pb:not([open]) > summary { margin-bottom: 0; }
+  .pb-over:not(:empty) { color: var(--warning); font-size: 11px; font-weight: 700; margin-right: 10px; letter-spacing: .04em; }
   .pb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
   .pb-head b { font-size: 22px; color: var(--accent); font-weight: 600; }
   .pb-head small { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
@@ -882,14 +888,16 @@
       <div class="pw-grid" id="pw-grid"></div>
       <div class="pw-row" id="pw-row"></div>
       <p class="pw-msg" id="pw-msg"></p>
-      <div class="pb" id="pw-budget" hidden>
+      <details class="pb" id="pw-budget" hidden>
+        <summary class="pb-head"><small><span data-k="pb-title">Kraftwerk-Leistung</span></small>
+          <span><span class="pb-over" data-k="pb-over"></span><b data-k="pb-gen">—</b> <small>Segmente</small></span></summary>
         <div id="pb-view"></div>
         <details class="lo" id="pb-edit">
           <summary>Ausstattung <span data-k="pb-lo-state">Serie</span> – bearbeiten</summary>
           <div id="pb-slots"></div>
           <div class="lo-foot"><span>Wird pro Schiff in diesem Browser gespeichert.</span><button type="button" id="pb-reset">Auf Serie zurücksetzen</button></div>
         </details>
-      </div>
+      </details>
     </div>
   </section>
   <section class="card" id="card-flight" data-show="flight vehicle">
@@ -1169,7 +1177,7 @@ const EXACT = {
   "Bitte eine Zahl eingeben.": "Please enter a number.", "Kein exakter Treffer – am nächsten liegen:": "No exact match – closest are:",
   "Ziehen, um die Kachel zu verschieben": "Drag to move the tile", "Kachel-Anordnung zurücksetzen": "Reset tile order",
   // power budget & loadout
-  "Kraftwerk-Leistung": "Power plant output", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
+  "Kraftwerk-Leistung": "Power plant output", "⚠ Überlast": "⚠ overload", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
   "Ausstattung": "Loadout", "Serie": "stock", "eigene": "custom", "– bearbeiten": "– edit",
   "Wird pro Schiff in diesem Browser gespeichert.": "Saved per ship in this browser.", "Auf Serie zurücksetzen": "Reset to stock",
   "Schildgenerator": "Shield generator", "Antrieb": "Drive", "Radar": "Radar", "Traktorstrahl": "Tractor beam",
@@ -2384,6 +2392,9 @@ function buildLoadoutEditor(d, cls) {
   }
   $("#pb-edit").hidden = !slots.length;
 }
+// folded by default; the choice is kept
+$("#pw-budget").open = localStorage.getItem("sc-pb-open") === "1";
+$("#pw-budget").addEventListener("toggle", (e) => { if (e.target.id === "pw-budget") localStorage.setItem("sc-pb-open", e.target.open ? "1" : "0"); });
 $("#pb-reset").addEventListener("click", () => {
   if (!pbKey) return;
   loSave(pbKey, {});
@@ -2413,7 +2424,9 @@ function renderPowerBudget(vs) {
   const power = vs.power || {};
   const rows = Object.entries(eff.groups).sort((a, b) => b[1] - a[1]);
   let onSum = 0;
-  let html = `<div class="pb-head"><small>Kraftwerk-Leistung${eff.estimated ? " (geschätzt)" : ""}</small><span><b>${eff.estimated ? "≈ " : ""}${de(gen, 0)}</b> <small>Segmente</small></span></div>`;
+  let html = "";
+  set("pb-title", eff.estimated ? "Kraftwerk-Leistung (geschätzt)" : "Kraftwerk-Leistung");
+  set("pb-gen", `${eff.estimated ? "≈ " : ""}${de(gen, 0)}`);
   for (const [g, seg] of rows) {
     const [label, flag] = PB_GROUPS[g] || [g, null];
     const live = flag ? power[flag] : undefined;
@@ -2429,6 +2442,7 @@ function renderPowerBudget(vs) {
   html += `<div class="pb-src">${eff.custom ? "Eigene Ausstattung, Werte" : "Serienausstattung"} laut Star Citizen Wiki${d.version ? ` (Stand ${esc(d.version)})` : ""}, Schild-Modus.
     ${eff.estimated ? "Mehrere Kraftwerke liefern im Spiel weniger als ihre Summe – die Leistung ist anteilig geschätzt. " : ""}Die aktuelle Verteilung liefert die Telemetrie nicht – einstellen nur im Spiel (Power Management).</div>`;
   writeHTML($("#pb-view"), html);
+  set("pb-over", over ? t("⚠ Überlast", "⚠ overload") : ""); // visible also when folded
   set("pb-lo-state", eff.custom ? "eigene" : "Serie");
   box.hidden = false;
 }

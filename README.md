@@ -163,7 +163,8 @@ Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eing
   siehe [Entwicklung → Optionen](docs/ENTWICKLUNG.md#optionen).
 - Selbstzerstörung und Schleudersitz sind gesperrt. CIG begrenzt die Zahl der Aktionen stark; sie sind für Eingaben
   des Spielers gedacht, nicht für Automatisierung.
-- Das **Energiebudget** zeigt die Leistung des Kraftwerks und den Bedarf je System bei Volllast. Die Werte gelten für
+- Das **Energiebudget** ist eingeklappt: Die Kopfzeile „Kraftwerk-Leistung“ zeigt die Segmente und bei Bedarf
+  „⚠ Überlast“; ein Klick klappt es auf (der Zustand wird gemerkt). Es zeigt die Leistung des Kraftwerks und den Bedarf je System bei Volllast. Die Werte gelten für
   die Serienausstattung laut Wiki.
 - Unter *Ausstattung* kannst du eigene Kraftwerke, Schildgeneratoren und Kühler eintragen; sie werden im Browser
   gespeichert.
