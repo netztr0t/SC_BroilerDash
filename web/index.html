@@ -201,6 +201,13 @@
   .lang button:hover { opacity: .85; }
   .lang button.active { opacity: 1; filter: none; border-color: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
   /* mining card */
+  .mod-set { margin: -2px 0 8px; font-size: 12px; }
+  .mod-set summary { cursor: pointer; color: var(--ink-2); list-style: none; }
+  .mod-set summary::before { content: "✎ "; color: var(--accent); }
+  .mod-set summary::-webkit-details-marker { display: none; }
+  .mod-in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  .mod-in input { min-width: 0; background: rgba(0, 0, 0, .3); border: 1px solid var(--border); color: var(--ink); font: inherit; padding: 4px 6px; border-radius: 3px; }
+  .mod-note { color: var(--ink-2); margin: 4px 0 0; font-size: 11px; }
   .mine-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .mine-row:not(:has(.pw:not([hidden]))) { display: none; }
   .pw.danger { border-color: rgba(255, 176, 32, .45); }
@@ -916,6 +923,17 @@
       <div class="mine-row" id="mine-modes"></div>
       <div class="mine-row" id="mine-scan"></div>
       <div class="mine-row" id="mine-laser"></div>
+      <details class="mod-set" id="mine-mods" hidden>
+        <summary>Module benennen</summary>
+        <div class="mod-in">
+          <input list="mod-names" data-slot="0" placeholder="Slot 1" maxlength="24" aria-label="Modul 1">
+          <input list="mod-names" data-slot="1" placeholder="Slot 2" maxlength="24" aria-label="Modul 2">
+          <input list="mod-names" data-slot="2" placeholder="Slot 3" maxlength="24" aria-label="Modul 3">
+        </div>
+        <datalist id="mod-names"><option value="Brandt"><option value="Forel"><option value="Lifeline"><option value="Optimum">
+          <option value="Rime"><option value="Stampede"><option value="Surge"><option value="Torpid"></datalist>
+        <p class="mod-note">Das Spiel meldet die verbauten Module nicht. Trag ein, was in welchem Slot steckt – gilt für dieses Schiff.</p>
+      </details>
       <p class="pw-msg" id="mine-msg"></p>
       <div class="sig">
         <div class="sig-head">
@@ -1000,7 +1018,9 @@ const EXACT = {
   "wählen": "select", "Werkzeug": "tool", "Strahlen": "beams", "drehen": "rotate", "umschalten": "toggle", "zentrieren": "center",
   "näher": "closer", "weiter": "further", "fest/frei": "fixed/free", "an/aus": "on/off", "Funkruf": "Hail", "an Ziel": "target", "anfragen": "request",
   "öffnen": "open", "schließen": "close",
-  "Ton": "Sound", "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
+  "Ton": "Sound", "Module benennen": "Name modules",
+  "Das Spiel meldet die verbauten Module nicht. Trag ein, was in welchem Slot steckt – gilt für dieses Schiff.": "The game does not report the fitted modules. Enter what sits in which slot – applies to this ship.",
+  "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
   "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
   "The telemetry does not report the cargo. Here are the actions for loading and unloading.",
   // header, footer, connection
@@ -2405,6 +2425,25 @@ for (const c of CONTROLS) {
   (c.box ? $(c.box) : c.big ? $("#pw-grid") : $("#pw-row")).appendChild(b);
   pwEls[c.id] = b;
 }
+// mining module names per ship class (the game does not report them), shown on the module buttons
+const modKey = () => `sc-mine-mods:${lastVehicle?.class_name || lastVehicle?.name || ""}`;
+const modNames = () => { try { return JSON.parse(localStorage.getItem(modKey())) || []; } catch { return []; } };
+const ctlLabel = (c) => { const m = /^m-mod(\d)$/.exec(c.id); return (m && modNames()[m[1] - 1]) || c.label; };
+let modFor = null;
+function renderMods() {
+  const box = $("#mine-mods");
+  box.hidden = !["m-mod1", "m-mod2", "m-mod3"].some((id) => !pwEls[id].hidden);
+  if (modFor === modKey()) return;
+  modFor = modKey();
+  const names = modNames();
+  box.querySelectorAll("input").forEach((i) => { i.value = names[i.dataset.slot] || ""; });
+}
+$("#mine-mods").addEventListener("input", (e) => {
+  if (!lastVehicle?.class_name && !lastVehicle?.name) return; // no ship, nothing to name
+  const names = [0, 1, 2].map((i) => $(`#mine-mods input[data-slot="${i}"]`).value.trim());
+  if (names.some(Boolean)) localStorage.setItem(modKey(), JSON.stringify(names)); else localStorage.removeItem(modKey());
+  renderPower(lastVehicle);
+});
 function pwMessage(text, cls = "", target = "#pw-msg") { const m = $(target); m.className = `pw-msg ${cls}`; m.textContent = text; }
 async function loadActions() {
   try {
@@ -2422,14 +2461,14 @@ async function pressControl(c) {
   b.classList.add("pending");
   b.dataset.from = String(cur);
   b.dataset.since = String(Date.now());
-  pwMessage(`${c.label}: sende …`, "", c.msg);
+  pwMessage(`${ctlLabel(c)}: sende …`, "", c.msg);
   try {
     const r = await (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" },
                                              body: JSON.stringify({ action }) })).json();
-    pwMessage(`${c.label}: ${r.message}`, r.ok ? "ok" : "err", c.msg);
+    pwMessage(`${ctlLabel(c)}: ${r.message}`, r.ok ? "ok" : "err", c.msg);
     if (!r.ok || c.once) b.classList.remove("pending");
   } catch {
-    pwMessage(`${c.label}: Bridge nicht erreichbar`, "err", c.msg);
+    pwMessage(`${ctlLabel(c)}: Bridge nicht erreichbar`, "err", c.msg);
     b.classList.remove("pending");
   }
 }
@@ -2448,10 +2487,15 @@ function renderPower(vs) {
       (c.danger ? " danger" : "") + (c.opmode && opMode === c.opmode ? " on" : "");
     const want = cls + (b.classList.contains("pending") ? " pending" : "");
     if (b.className !== want) b.className = want;
-    const word = c.once ? (c.word || "auslösen") : c.words ? c.words[st ? 1 : 0] : st ? "an" : "aus";
-    const stEl = b.querySelector(".st");
+    const name = ctlLabel(c);
+    // a named module: its name on the button, the slot below it
+    const word = name !== c.label ? t(`Slot ${c.id.slice(-1)} · aktivieren`, `slot ${c.id.slice(-1)} · activate`)
+      : c.once ? (c.word || "auslösen") : c.words ? c.words[st ? 1 : 0] : st ? "an" : "aus";
+    const stEl = b.querySelector(".st"), bEl = b.querySelector("b");
     if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
+    if (bEl._src !== name) { bEl._src = name; bEl.textContent = name; }
   }
+  renderMods();
 }
 loadActions();
 setInterval(loadActions, 60_000);

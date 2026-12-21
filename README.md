@@ -46,7 +46,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
 | **Bergung** | Schalter für Bergungsmodus, Kopf-Auswahl, Fraktur/Zerlegen, Modifikator, Strahlabstand, Gimbal, Traktorstrahl |
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
-| **Abbau** | Mining-Schalter, Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
+| **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
 | **Standort, Ereignisse, Verlauf** | Ort, Jurisdiktion, aUEC, CrimeStat, Umgebung (Temperatur, Strahlung, Atemluft, Schwerkraft, Druck), Ereignisprotokoll, Tempo der letzten 60 s |
 
