@@ -201,7 +201,7 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
   anderen Auftrag, blinkt und klingt es genauso, und der Hinweis nennt den Auftrag.
 - Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
 
-**Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von
+**Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs an; abschalten mit dem Häkchen). Das Dashboard liest beim Scannen mit der Texterkennung von
 Windows vom Bildschirm:
 
 | Was | Woher | Ergebnis |

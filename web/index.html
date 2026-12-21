@@ -2164,7 +2164,7 @@ function renderSig() {
     `<div class="sig-note">${src}${resData || !sigTable ? "" : " · " + t("Ort ohne Vorkommensdaten", "place without deposit data")}${place ? "<br>" + place : ""}</div>`);
 }
 $("#sig-input").addEventListener("input", renderSig);
-// ---- Auto-Lesen: the bridge reads the RS number off the game screen (Windows OCR); off by default
+// ---- Auto-Lesen: the bridge reads the RS number off the game screen (Windows OCR); on by default, the box switches it off
 let seatNow = false, ocrSeen = 0, ocrTimer = null, ocrBeat = 0;
 const OCR_WHY = { "liest": ["sucht die Scan-Zahl …", "looking for the scan number …"], "aus": ["aus", "off"],
   "Spiel läuft nicht": ["Spiel läuft nicht", "game not running"],
@@ -2238,7 +2238,7 @@ function ocrTick() {
   const p = Date.now() - ocrBeat > 3000 ? ocrPost(true) : fetch("/scan-ocr").then((r) => r.json()).catch(() => null);
   p.then(ocrShow).finally(() => { if ($("#sig-auto").checked) ocrTimer = setTimeout(ocrTick, 700); });
 }
-$("#sig-auto").checked = localStorage.getItem("sc-scan-ocr") === "1";
+$("#sig-auto").checked = localStorage.getItem("sc-scan-ocr") !== "0"; // on unless switched off
 $("#job-sound").checked = soundOn();
 $("#job-sound").addEventListener("change", () => {
   localStorage.setItem("sc-job-sound", $("#job-sound").checked ? "1" : "0");
