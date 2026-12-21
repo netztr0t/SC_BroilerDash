@@ -251,8 +251,11 @@ class ResourceLookup:
                 "share_max": g.get("group_probability_max_percent"),
                 "items": items,
             })
+        parent = loc.get("parent") or {}
         return {
             "found": bool(groups),
+            "system": (loc.get("system") or "").replace(" System", ""),
+            "parent": parent.get("name") if parent.get("type_name") not in (None, "Star") else None,
             "location": loc.get("name"),
             "type": (loc.get("type") or {}).get("name"),
             "version": loc.get("version"),
@@ -298,6 +301,7 @@ class SignatureTable:
 
     MAX_AGE = 7 * 24 * 3600
     FILE = "signatures.json"
+    SCHEMA = 2  # 2: each ore lists where it occurs ("where")
 
     def __init__(self) -> None:
         self._table: dict | None = None
@@ -331,16 +335,23 @@ class SignatureTable:
                     key = (it["label"], it["signature"])
                     ore = ores.setdefault(key, {"label": it["label"], "signature": it["signature"],
                                                 "tier": it["tier"], "mining_type": g["mining_type"],
-                                                "kind": g["kind"], "locations": 0})
+                                                "kind": g["kind"], "locations": 0, "where": []})
                     ore["locations"] += 1
-        return {"built": int(time.time()), "version": version, "location_count": len(uuids),
+                    # where it occurs: place, system, the planet it belongs to, type, chance among this
+                    # group's ores (%) and how much of the place's deposits the group makes up (%)
+                    share = g["share_max"] if g["share_max"] is not None else g["share_min"]
+                    ore["where"].append([summary["location"], summary["system"], summary["parent"], summary["type"],
+                                         it["chance"], share])
+        for ore in ores.values():
+            ore["where"].sort(key=lambda w: -(w[4] or 0))
+        return {"schema": SignatureTable.SCHEMA, "built": int(time.time()), "version": version, "location_count": len(uuids),
                 "ores": sorted(ores.values(), key=lambda o: (o["signature"], o["label"]))}
 
     @staticmethod
     def _read(path: Path) -> dict | None:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            return data if data.get("ores") else None
+            return data if data.get("ores") and data.get("schema", 1) >= SignatureTable.SCHEMA else None
         except (OSError, ValueError):
             return None
 

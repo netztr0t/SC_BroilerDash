@@ -95,12 +95,12 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /events` | SSE-Stream mit den Telemetrie-Frames als JSON |
 | `GET /mission?…` | Missionsbeschreibung aus der Wiki API |
 | `GET /resources?…` | Rohstoffe eines Orts |
-| `GET /signatures` | Erz-Signaturen aller Orte |
 | `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log` |
 | `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |
 | `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
 | `GET /actions` | vom Spiel gemeldete Aktionen |
 | `POST /action` | Aktion auslösen (nur Aktionen aus `ALLOWED_ACTIONS`) |
+| `GET /signatures` | Signaturtabelle aller Erze (`schema` 2: jedes Erz mit `where` = [Ort, System, Planet, Typ, Anteil %, Gruppenanteil %], nach Anteil sortiert) |
 | `GET/POST /scan-ocr` | Status bzw. Ein/Aus des Auto-Lesens (`{on, seat, job}`, POST nur von localhost; `job` = Signaturen der Auftragserze, die zuerst gelesen werden). Der Status enthält `last` und `recent` (die letzten 12 Werte) |
 
 ## Auto-Lesen (Texterkennung)

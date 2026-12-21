@@ -407,6 +407,14 @@
   @keyframes jobglow { 50% { background: rgba(61, 220, 151, .45); } }
   .ore-ks span.hit { animation: jobglow .45s ease-in-out 8; }
   .ore-note { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+  .ore-where { font-size: 11.5px; line-height: 1.5; margin-top: 3px; color: var(--ink-2); }
+  .ore-where b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+  .ore-where b.none { color: var(--warning); }
+  .ore-where span { color: var(--ink); white-space: nowrap; }
+  .ore-where span:not(:last-of-type)::after { content: "\00a0·\00a0 "; color: var(--ink-2); font-weight: 400; }
+  .ore-where span.here { color: var(--good); font-weight: 600; }
+  .ore-where small { color: var(--ink-2); font-size: 10.5px; }
+  .ore-where em { display: block; font-style: normal; font-size: 10.5px; }
   .sig-job { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
              color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; vertical-align: 1px; }
   .rock-comp li.job span:first-child { color: var(--accent); font-weight: 600; }
@@ -2042,6 +2050,33 @@ function findJobOres(raw) {
   const byName = [...found].sort((a, b) => a[1] - b[1]).map(([label]) => book.get(label.toLowerCase()));
   return [...named, ...byName.filter((o) => !named.some((n) => n.label === o.label))].slice(0, 4);
 }
+// where an ore of the contract can be found, from the signature table (all wiki locations):
+// the best places in the player's system first, then how many places the other systems have
+let curSystem = "", curPlaces = new Set();
+function oreWhere(o) {
+  const ore = (sigTable?.ores || []).find((x) => x.label === o.label && x.signature === o.sig)
+           || (sigTable?.ores || []).find((x) => x.label === o.label);
+  const all = ore?.where || [];
+  if (!all.length) return "";
+  const name = (w) => esc(w[2] ? `${w[0]} (${w[2]})` : w[0]);
+  const pct = (w) => (w[4] != null ? ` <small>${de(w[4], 0)} %</small>` : "");
+  const sys = curSystem.replace(/ system$/i, "").toLowerCase();
+  const mine = sys ? all.filter((w) => (w[1] || "").toLowerCase() === sys) : [];
+  const other = new Map();
+  for (const w of all) if (!sys || (w[1] || "").toLowerCase() !== sys) other.set(w[1] || "?", (other.get(w[1] || "?") || 0) + 1);
+  const otherTxt = [...other].sort((a, b) => b[1] - a[1]).map(([sy, n]) => `${esc(sy)}: ${n}`).join(" · ");
+  const here = all.some((w) => curPlaces.has((w[0] || "").toLowerCase()));
+  let html;
+  if (mine.length) {
+    const top = mine.slice(0, 5).map((w) => `<span class="${curPlaces.has((w[0] || "").toLowerCase()) ? "here" : ""}">${name(w)}${pct(w)}</span>`).join("");
+    html = `<b>${t(`Fundorte in ${esc(curSystem)}`, `Found in ${esc(curSystem)}`)}:</b> ${top}${mine.length > 5 ? `<em>${t(`+${mine.length - 5} weitere`, `+${mine.length - 5} more`)}</em>` : ""}`;
+  } else {
+    const top = all.slice(0, 4).map((w) => `<span>${name(w)} <small>${esc(w[1] || "")}</small>${pct(w)}</span>`).join("");
+    html = `<b class="none">${sys ? t(`Nicht in ${esc(curSystem)}.`, `Not in ${esc(curSystem)}.`) : ""} ${t("Fundorte", "Found at")}:</b> ${top}`;
+  }
+  if (otherTxt && mine.length) html += `<em>${t("andere Systeme", "other systems")} – ${otherTxt}</em>`;
+  return `<div class="ore-where${here ? " is-here" : ""}" title="${t("Laut Star Citizen Wiki; % = Anteil unter den Erzen dieser Abbauart dort", "According to the Star Citizen Wiki; % = share among the ores of this mining type there")}">${html}</div>`;
+}
 function sigNow() { return Number(($("#sig-input")?.value || "").replace(/[^0-9]/g, "")) || 0; }
 function renderJobOres() {
   const mine = findJobOres(`${jobText}\n${jobWiki}`);
@@ -2061,7 +2096,7 @@ function renderJobOres() {
                                                  : t(` · nicht an diesem Ort (${resData.location})`, ` · not at this place (${resData.location})`)) : "";
       const hit = now && jobFit(now)?.ore.sig === o.sig;
     return `<div class="ore-b${hit ? " jobhit" : ""}" data-sig="${o.sig}">${o.goal ? `<div class="ore-goal">${esc(o.goal)}</div>` : ""}<div class="ore-h"><b>${esc(o.label)}</b><small><span>${esc(MINING[o.type] || o.type)}</span>${o.tier ? ` · <span>${esc(TIER[o.tier] || o.tier)}</span>` : ""}</small></div>
-        <div class="ore-ks">${ks}</div><div class="ore-note">${t("Radar-Signatur", "radar signature")} ${de(o.sig, 0)} ${t("je Stein", "per rock")}${esc(where)}</div></div>`;
+        <div class="ore-ks">${ks}</div><div class="ore-note">${t("Radar-Signatur", "radar signature")} ${de(o.sig, 0)} ${t("je Stein", "per rock")}${esc(where)}</div>${oreWhere(o)}</div>`;
   };
   // the other contracts' ores, grouped by contract; a click on the title shows that contract
   const groups = [...new Set(others.map((o) => o.jobKey))].map((key) => {
@@ -2632,6 +2667,8 @@ function render(f) {
   const st = a?.state;
   set("player", st?.player_name || "—");
   const hier = (st?.location?.hierarchy || []).map((l) => (l.display_name || "").trim()).filter(Boolean);
+  if (hier.length && hier[0] !== curSystem) { curSystem = hier[0]; curPlaces = new Set(hier.map((h) => h.toLowerCase())); renderJobOres(); }
+  else if (hier.length) curPlaces = new Set(hier.map((h) => h.toLowerCase()));
   keyEls["loc-where-t"].title = hier.join(" › ");
   const uec = num(st?.uec_balance);
   set("uec", uec ? de(uec, 0) : "—");

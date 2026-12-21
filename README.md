@@ -192,6 +192,10 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
   Tonfolge, wenn er zum Auftrag passt. Browser spielen Töne erst nach dem ersten Klick auf die Seite.
 - Auto-Lesen bevorzugt Werte, die zum Auftrag passen: Stehen mehrere Zahlen im Bild, wird zuerst die passende gelesen,
   und ein passender Wert wird nicht von einem neueren unpassenden verdrängt.
+- **Fundorte:** Unter jedem Erz stehen die besten Fundorte im System, in dem du gerade bist (mit Anteil unter den
+  Erzen dieser Abbauart dort), und wie viele Fundorte die anderen Systeme haben. Gibt es das Erz in deinem System nicht,
+  steht das gelb da, mit Orten in anderen Systemen. Beispiel: Aluminium gibt es in Nyx im Keeger Belt, nicht im
+  Glaciem Ring. Die Daten stammen aus dem Star Citizen Wiki (alle 232 Orte mit Rohstoffen) und werden wöchentlich erneuert.
 - **Mehrere Aufträge:** Die Erze aller angenommenen Aufträge zählen, nicht nur die des angezeigten. Die der anderen
   stehen unter „Andere angenommene Aufträge“; ein Klick auf den Titel zeigt diesen Auftrag. Passt ein Wert zu einem
   anderen Auftrag, blinkt und klingt es genauso, und der Hinweis nennt den Auftrag.
