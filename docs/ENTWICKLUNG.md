@@ -77,17 +77,26 @@ Zwei Aufträge wechseln sich ab, damit Auftragswechsel und Revisionen getestet w
 ## Layout
 
 Die Seite hat drei feste Spalten (`<div class="col">` in `main`): `local` (Vor Ort), `ship` (Schiff), `situ`
-(Situation). Die Kopfzeile trägt links Pilot und Vitalwerte (`#vit`), rechts den
+(Situation). Rechts daneben liegt die Schalterleiste `<aside id="rail">` (sticky); `main` und Leiste stecken in
+`.stage`. Die Kopfzeile trägt links Pilot und Vitalwerte (`#vit`), rechts den
 Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Standort-Kachel gibt es nicht mehr.
 
+- **Seiten** (`PAGES`): `foot`, `combat`, `mining`, `salvage`, `cargo`. `updatePage()` (aus `render()`) wählt die
+  Seite: zu Fuß `foot`; im Fahrzeug die Situation, sonst die letzte Situation dieses Schiffs, sonst die Rolle aus dem
+  Wiki (`roleDef`). Ein Klick auf einen Reiter setzt `pagePin`; er gilt bis zum nächsten Wechsel von `mode`.
 - `data-show` an einer Kachel nennt die Ansichten (`foot`, `flight`, `vehicle`, `idle`), in denen sie erscheint.
-  Ein `?` dahinter heißt: nur, wenn es passt. Das entscheidet `render()`, z. B. Abbau nur für Mining-Schiffe
-  oder Orte mit Handabbau, Bergung und Fracht nach der Schiffsrolle aus dem Wiki.
+  Ein `?` dahinter heißt: nur, wenn es passt (zu Fuß: Abbau nur bei Handabbau, Waffen nur mit Waffen). `applyView()`
+  rechnet mit `viewMode`: eine Flug-Seite zeigt die Schiffskacheln auch zu Fuß, die Fuß-Seite die Fußkacheln auch im
+  Schiff, damit man jede Seite jederzeit einrichten kann.
+- Pro Seite steht in `localStorage["sc-page:<seite>"]` `{cols, off}`: die Reihenfolge je Spalte und die
+  ausgeblendeten Kacheln (Klasse `page-off`). Ohne Eintrag gilt `PAGE_OFF` und als Reihenfolge die alte gemeinsame
+  Anordnung `sc-layout-cols` bzw. der Standard; die Kachel der Seite (`PAGE_CARD`) steht oben. localStorage gilt je
+  Origin und Browser, also hat jedes Gerät seine eigenen Seiten.
 - Die Situation kommt aus dem Sitzmodus (`operator_mode`): Scannen/Mining → Abbau, Salvage → Bergung,
-  Combat/Turret/Missile → Waffen. Die passende Kachel bekommt `situ-on` und `order: -1`.
+  Combat/Turret/Missile → Waffen. Die passende Kachel bekommt `situ-on` (nur Hervorhebung).
 - Eine Spalte ohne sichtbare Kachel klappt per CSS (`:has`) weg.
-- Drag & drop verschiebt die DOM-Knoten zwischen den Spalten; gespeichert wird die Anordnung aller Spalten in
-  `localStorage["sc-layout-cols"]`, für alle Ansichten gemeinsam.
+- Drag & drop verschiebt die DOM-Knoten zwischen den Spalten und speichert in die aktuelle Seite.
+- Schalter mit `rail: true` in `CONTROLS` landen in der Leiste (Klasse `pw rb`), in fester Reihenfolge.
 - Neue Schalter: Eintrag in `CONTROLS` (`index.html`) und die Aktion in `ALLOWED_ACTIONS` (`bridge.py`). Ein Knopf
   erscheint nur, wenn das Spiel die Aktion anbietet.
 

@@ -47,7 +47,59 @@
   main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px 20px 10px; }
   main > .card { flex: 1 1 100%; }
   .col { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-  .col:not(:has(> .card:not([hidden]))) { display: none; }
+  .col:not(:has(> .card:not([hidden]):not(.page-off))) { display: none; }
+  .card.page-off { display: none !important; }
+  /* the ship's switches: a fixed rail on the right, always in the same order */
+  .stage { display: flex; align-items: flex-start; }
+  .stage > main { flex: 1 1 auto; min-width: 0; }
+  .rail { position: sticky; top: 0; flex: 0 0 98px; box-sizing: border-box; max-height: 100vh; overflow-y: auto;
+          display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 14px 0; }
+  .rail:not(:has(> .pw:not([hidden]))) { display: none; }
+  .rail .pw { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px 4px 10px; }
+  .rail .pw > span { min-width: 0; }
+  .rail .pw .ico { width: 34px; height: 34px; flex: 0 0 34px; }
+  .rail .pw b { font-size: 11px; letter-spacing: .06em; }
+  .rail .pw .st { font-size: 9.5px; letter-spacing: .06em; margin-top: 3px; }
+  .rail .pw.on .st::before, .rail .pw.off .st::before { content: none; }
+  .rail .pw.off .ico { opacity: .7; }
+  @media (max-width: 640px) {
+    .stage { flex-direction: column; align-items: stretch; }
+    .rail { order: 2; position: sticky; top: auto; bottom: 0; flex: none; flex-direction: row; max-height: none; overflow-x: auto;
+            padding: 8px; background: var(--surface); backdrop-filter: blur(8px); border-top: 1px solid var(--border); z-index: 6; }
+    .rail .pw { flex: 1 0 74px; padding: 8px 4px; }
+    .rail .pw .ico { width: 26px; height: 26px; flex-basis: 26px; }
+  }
+  /* pages: on foot, and four flight pages; each with its own tiles */
+  main > .pages, main > .pg-editor { flex: 1 1 100%; }
+  .pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .pg-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pg-tabs button, .pg-auto { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; font: inherit; font-size: 12px;
+             letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); background: rgba(0, 0, 0, .3);
+             border: 1px solid var(--border); cursor: pointer;
+             clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  .pg-tabs button .ico { width: 16px; height: 16px; }
+  .pg-tabs button:hover, .pg-auto:hover { border-color: var(--accent); color: var(--ink); }
+  .pg-tabs button.on { color: var(--accent); border-color: var(--accent); background: rgba(var(--acc-rgb), .15);
+                       box-shadow: inset 0 0 14px rgba(var(--acc-rgb), .18); }
+  .pg-tabs button.sugg:not(.on)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .pg-sep { margin: 0 2px 0 8px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
+  .pg-sep::after { content: " ›"; color: var(--accent); }
+  .pg-auto { font-size: 10.5px; padding: 5px 10px; }
+  .pg-auto.on { color: var(--good); border-color: var(--good); }
+  .pg-auto.on::before { content: "◆"; }
+  .pg-auto:not(.on)::before { content: "◇"; }
+  .pages .layout-reset { margin-left: auto; }
+  .pg-edit.on { background: rgba(var(--acc-rgb), .15); }
+  .pg-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--accent);
+               border-radius: 6px; background: rgba(var(--acc-rgb), .05); font-size: 12px; }
+  .pg-editor[hidden] { display: none; }
+  .pg-editor > span { color: var(--accent); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+  .pg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pg-chip { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer; background: none;
+             border: 1px solid var(--border); color: var(--ink-2); text-decoration: line-through; }
+  .pg-chip.on { border-color: var(--accent); color: var(--ink); text-decoration: none; }
+  .pg-chip.on::before { content: "✓ "; color: var(--accent); }
+  .pg-editor small { flex: 1 1 100%; color: var(--ink-2); }
   .col-h { order: -9; display: flex; align-items: center; gap: 8px; margin: 0 2px -6px; font-size: 10.5px; letter-spacing: .16em;
            text-transform: uppercase; color: var(--ink-2); }
   .col-h::after { content: ""; flex: 1; border-top: 1px solid var(--grid); }
@@ -317,10 +369,8 @@
   .layout-reset { margin-left: auto; background: none; border: 1px solid var(--border); color: var(--accent); border-radius: 4px;
                   padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer; }
   .layout-reset[hidden] { display: none; }
-  .tab-open { display: inline-flex; align-items: center; gap: 6px; }
+  .tab-open { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
   .tab-open[hidden] { display: none; }
-  .tab-open:not(.layout-reset[hidden]) { margin-left: 8px; }
-  #layout-reset[hidden] + .tab-open { margin-left: auto; }
   .tab-open .ico, .tab-dlg h3 .ico { width: 15px; height: 15px; }
   .tab-open.on { border-color: var(--good); color: var(--good); }
   .tab-dlg { max-width: 640px; width: calc(100% - 40px); background: var(--surface); color: var(--ink); border: 1px solid var(--accent);
@@ -849,6 +899,7 @@
   </div>
 </header>
 
+<div class="stage">
 <main>
   <!-- Passphrase entry: shown while the bridge has none or the game rejects it -->
   <section class="card wide" id="card-pass" hidden>
@@ -864,6 +915,24 @@
     </form>
     <p class="pass-msg" id="pass-msg"></p>
   </section>
+  <nav class="pages" id="pages" aria-label="Seiten">
+    <div class="pg-tabs">
+      <button type="button" data-page="foot"><svg class="ico"><use href="#i-person"/></svg>Zu Fuß</button>
+      <span class="pg-sep">Flug</span>
+      <button type="button" data-page="combat"><svg class="ico"><use href="#i-weapons"/></svg>Kampf</button>
+      <button type="button" data-page="mining"><svg class="ico"><use href="#i-ore"/></svg>Abbau</button>
+      <button type="button" data-page="salvage"><svg class="ico"><use href="#i-salvage"/></svg>Bergung</button>
+      <button type="button" data-page="cargo"><svg class="ico"><use href="#i-cargo"/></svg>Fracht</button>
+    </div>
+    <button type="button" class="pg-auto" id="pg-auto" title="Seite passend zur Situation wählen">Automatisch</button>
+    <button type="button" class="layout-reset pg-edit" id="pg-edit">Seite anpassen</button>
+  </nav>
+  <div class="pg-editor" id="pg-editor" hidden>
+    <span data-k="pg-ed-title">Kacheln</span>
+    <div class="pg-chips" id="pg-chips"></div>
+    <button type="button" id="layout-reset" class="layout-reset" hidden>Seite zurücksetzen</button>
+    <small>Kacheln an der Titelleiste ziehen, um sie zu verschieben. Jede Seite wird in diesem Browser gespeichert – PC und jedes Tablet haben ihre eigene Anordnung.</small>
+  </div>
   <div class="col" id="col-local" data-col="local">
   <div class="col-h">Vor Ort</div>
   <section class="card" id="card-contract" data-show="foot flight vehicle idle">
@@ -1007,7 +1076,7 @@
   </div>
   <div class="col" id="col-situ" data-col="situ">
   <div class="col-h">Situation</div>
-  <section class="card" id="card-mining" data-show="flight? vehicle? foot?">
+  <section class="card" id="card-mining" data-show="flight vehicle foot?">
     <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Abbau</span> <span class="sub" data-k="mine-mode"></span></h2>
     <div class="body">
       <div class="mine-row" id="mine-modes"></div>
@@ -1042,7 +1111,7 @@
       </div>
     </div>
   </section>
-  <section class="card" id="card-salvage" data-show="flight?">
+  <section class="card" id="card-salvage" data-show="flight vehicle">
     <h2><span class="ttl"><svg class="ico"><use href="#i-salvage"/></svg>Bergung</span> <span class="sub" data-k="salv-mode"></span></h2>
     <div class="body">
       <div class="mine-row" id="salv-modes"></div>
@@ -1052,7 +1121,7 @@
       <p class="pw-msg" id="salv-msg"></p>
     </div>
   </section>
-  <section class="card" id="card-wpn" data-show="flight? vehicle? foot?">
+  <section class="card" id="card-wpn" data-show="flight vehicle foot?">
     <h2><span class="ttl"><svg class="ico"><use href="#i-weapons"/></svg>Waffen</span> <span class="sub" data-k="preset">—</span></h2>
     <p class="absent-note">Keine Waffensteuerung.</p>
     <div class="body">
@@ -1067,7 +1136,7 @@
       <p class="pw-msg" id="wpn-msg"></p>
     </div>
   </section>
-  <section class="card" id="card-cargo" data-show="flight?">
+  <section class="card" id="card-cargo" data-show="flight vehicle">
     <h2><span class="ttl"><svg class="ico"><use href="#i-cargo"/></svg>Fracht</span> <span class="sub" data-k="cargo-role"></span></h2>
     <div class="body">
       <div class="mine-row" id="cargo-ctl"></div>
@@ -1077,13 +1146,14 @@
   </section>
   </div>
 </main>
+<aside class="rail" id="rail" aria-label="Schiffsfunktionen"></aside>
+</div>
 
 <footer>
   <span>Frame <b data-k="seq">—</b></span>
   <span>Spiel: <b data-k="gstate">—</b></span>
   <span data-k="perf"></span>
   <span>Daten: offizielle Star Citizen Telemetry API (Schema sc.game.telemetry.v1)</span>
-  <button type="button" id="layout-reset" class="layout-reset" hidden>Kachel-Anordnung zurücksetzen</button>
   <button type="button" id="tab-open" class="layout-reset tab-open" hidden><svg class="ico"><use href="#i-tablet"/></svg>Tablet</button>
 </footer>
 <dialog id="tab-dlg" class="tab-dlg">
@@ -1214,7 +1284,7 @@ const EXACT = {
   "verriegelt": "locked", "auslösen": "trigger", "ein/aus": "on/off", "senden": "send", "sende …": "sending …",
   "Spiel nicht erreichbar": "Game not reachable", "Bridge nicht erreichbar": "Bridge not reachable",
   // mining
-  "Abbau": "Mining", "Flugmodus": "Flight mode", "Scanmodus": "Scan mode", "Miningmodus": "Mining mode", "wechseln": "switch",
+  "Flugmodus": "Flight mode", "Scanmodus": "Scan mode", "Miningmodus": "Mining mode", "wechseln": "switch",
   "Scan": "Scan", "Fokus −": "Focus −", "Fokus +": "Focus +", "Stufe": "level", "Lasertyp": "Laser type",
   "Modul 1": "Module 1", "Modul 2": "Module 2", "Modul 3": "Module 3", "aktivieren": "activate",
   "Fracht abwerfen": "Jettison cargo", "flüchtige Fracht": "volatile cargo", "Signatur-Rechner": "Signature calculator",
@@ -1223,6 +1293,12 @@ const EXACT = {
   "Für diesen Ort sind keine Rohstoffdaten bekannt.": "No resource data is known for this place.",
   "Bitte eine Zahl eingeben.": "Please enter a number.", "Kein exakter Treffer – am nächsten liegen:": "No exact match – closest are:",
   "Ziehen, um die Kachel zu verschieben": "Drag to move the tile", "Kachel-Anordnung zurücksetzen": "Reset tile order",
+  "Automatisch": "Automatic", "Seite anpassen": "Customize page", "Fertig": "Done", "Seite zurücksetzen": "Reset page",
+  "Seite passend zur Situation wählen": "Pick the page that fits the situation", "Seiten": "Pages", "Schiffsfunktionen": "Ship functions",
+  "Kacheln an der Titelleiste ziehen, um sie zu verschieben. Jede Seite wird in diesem Browser gespeichert – PC und jedes Tablet haben ihre eigene Anordnung.":
+  "Drag tiles by their title bar to move them. Each page is saved in this browser – the PC and every tablet keep their own layout.",
+  "Kacheln": "Tiles", "anfragen": "request", "ATC": "ATC", "Abbau": "Mining", "Freigabe": "clearance",
+  "Lande-/Startfreigabe bei ATC anfragen": "Request landing/takeoff clearance from ATC",
   // power budget & loadout
   "Kraftwerk-Leistung": "Power plant output", "⚠ Überlast": "⚠ overload", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
   "Ausstattung": "Loadout", "Serie": "stock", "eigene": "custom", "– bearbeiten": "– edit",
@@ -1583,9 +1659,9 @@ function applySitu(x) {
   for (const [k, id] of Object.entries(SITU_CARD)) {
     const el = document.getElementById(id), on = k === x;
     el.classList.toggle("situ-on", on);
-    el.style.order = on ? "-1" : "";
   }
 }
+let viewMode = null;
 let mode = null, candidate = null, candidateSince = 0, sawFrame = false;
 function updateMode(f) {
   const m = detectMode(f);
@@ -1594,31 +1670,120 @@ function updateMode(f) {
   if (!sawFrame || (m !== mode && Date.now() - candidateSince >= 800)) applyMode(m);
   sawFrame = true;
 }
-// ------------------------------------------------------- own tile order
-// Tiles can be dragged by their title bar, within a column or into another one. The arrangement is
-// saved once for all views (localStorage); the views only decide which tiles are shown.
-const LAYOUT_KEY = "sc-layout-cols";
+// ------------------------------------------------------- pages and own tile order
+// One page on foot and four in flight (combat, mining, salvage, cargo). The page follows the situation
+// unless one is picked by hand. Each page keeps its own tile order and its own hidden tiles in this
+// browser (localStorage), so the PC and every tablet have their own layout.
+const PAGES = ["foot", "combat", "mining", "salvage", "cargo"];
+const PAGE_CARD = { combat: "card-wpn", mining: "card-mining", salvage: "card-salvage", cargo: "card-cargo" };
+const PAGE_OFF = { foot: [], combat: ["card-mining", "card-salvage", "card-cargo", "card-res"],
+  mining: ["card-salvage", "card-cargo", "card-wpn"], salvage: ["card-mining", "card-cargo", "card-wpn", "card-res"],
+  cargo: ["card-mining", "card-salvage", "card-wpn", "card-res"] };
+const LAYOUT_KEY = "sc-layout-cols"; // the one arrangement of older versions: the start for every page
+const pageKey = (p) => `sc-page:${p}`;
 const mainEl = document.querySelector("main");
 const colEls = [...document.querySelectorAll("main > .col")];
 const defaultCols = Object.fromEntries(colEls.map((c) => [c.dataset.col, [...c.querySelectorAll(":scope > .card")].map((x) => x.id)]));
 for (const k of Object.keys(localStorage)) if (k.startsWith("sc-layout:")) localStorage.removeItem(k); // per-view orders of older versions
+let page = "foot", pagePin = null, pinMode = null, pageSugg = "foot", editing = false;
+function pageData(p) {
+  try { const d = JSON.parse(localStorage.getItem(pageKey(p))); return d && typeof d === "object" ? d : null; } catch { return null; }
+}
+function pageCols(p) {
+  const d = pageData(p);
+  if (d?.cols) return d.cols;
+  let base = null;
+  try { base = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch { base = null; }
+  const cols = JSON.parse(JSON.stringify(base && typeof base === "object" ? base : defaultCols));
+  const lead = PAGE_CARD[p]; // the page's own tile goes on top of its column
+  if (lead) for (const ids of Object.values(cols)) { const i = ids.indexOf(lead); if (i > 0) { ids.splice(i, 1); ids.unshift(lead); } }
+  return cols;
+}
+const pageOff = (p) => new Set(pageData(p)?.off ?? PAGE_OFF[p]);
+// the tiles that belong on a page: on foot the ones for foot, in flight the ones for ship and vehicle
+const pageCards = (p) => [...document.querySelectorAll("main > .col > .card[data-show]")].filter((el) => {
+  const modes = el.dataset.show.replace(/\?/g, "").split(" ");
+  return p === "foot" ? modes.includes("foot") : modes.includes("flight") || modes.includes("vehicle");
+});
 function applyLayout() {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch { saved = null; }
-  const want = saved && typeof saved === "object" ? saved : defaultCols;
+  const want = pageCols(page);
   const placed = new Set(Object.values(want).flat());
   for (const col of colEls) {
     const ids = [...(want[col.dataset.col] || []),
       ...defaultCols[col.dataset.col].filter((id) => !placed.has(id))]; // tiles new in this version
     for (const id of ids) { const el = document.getElementById(id); if (el) col.appendChild(el); }
   }
-  $("#layout-reset").hidden = !saved;
+  const off = pageOff(page);
+  document.querySelectorAll("main > .col > .card").forEach((el) => el.classList.toggle("page-off", off.has(el.id)));
+  $("#layout-reset").hidden = !pageData(page);
+  renderChips();
 }
-function saveLayout() {
-  localStorage.setItem(LAYOUT_KEY, JSON.stringify(Object.fromEntries(colEls.map((c) =>
-    [c.dataset.col, [...c.querySelectorAll(":scope > .card")].map((x) => x.id)]))));
+function savePage(off = pageOff(page)) {
+  localStorage.setItem(pageKey(page), JSON.stringify({
+    cols: Object.fromEntries(colEls.map((c) => [c.dataset.col, [...c.querySelectorAll(":scope > .card")].map((x) => x.id)])),
+    off: [...off] }));
   $("#layout-reset").hidden = false;
 }
+const saveLayout = () => savePage();
+function renderChips() {
+  const off = pageOff(page);
+  $("#pg-chips").replaceChildren(...pageCards(page).map((el) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `pg-chip ${off.has(el.id) ? "" : "on"}`;
+    b.textContent = el.querySelector("h2 .ttl")?.textContent.trim() || el.id;
+    b.addEventListener("click", () => {
+      const o = pageOff(page);
+      if (o.has(el.id)) o.delete(el.id); else o.add(el.id);
+      savePage(o);
+      applyLayout();
+    });
+    return b;
+  }));
+}
+function renderTabs() {
+  document.querySelectorAll(".pg-tabs button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.page === page);
+    b.classList.toggle("sugg", b.dataset.page === pageSugg);
+  });
+  $("#pg-auto").classList.toggle("on", !pagePin);
+}
+function setPage(p) {
+  if (p === page) { renderTabs(); return; }
+  page = p;
+  document.body.dataset.page = p;
+  applyLayout();
+  applyView();
+  renderTabs();
+}
+// which page fits now: on foot the foot page; in a ship the situation (mining, salvage, combat seat),
+// else the last one of this ship, else what the ship is made for
+let pageVehicle = null, flightAuto = null;
+function updatePage(vs, role, groups) {
+  const veh = vs ? vs.class_name || vs.name || "?" : null;
+  if (veh !== pageVehicle) { pageVehicle = veh; flightAuto = null; }
+  if (situ) flightAuto = situ;
+  const roleDef = /mining/i.test(role) || "WeaponMining" in (groups || {}) ? "mining" : /salvag/i.test(role) ? "salvage"
+    : /freight|cargo|haul|transport/i.test(role) ? "cargo" : "combat";
+  pageSugg = mode === "flight" || mode === "vehicle" ? flightAuto || roleDef : "foot";
+  if (pagePin && pinMode !== mode) pagePin = null; // got in or out: back to automatic
+  setPage(pagePin || pageSugg);
+}
+document.querySelectorAll(".pg-tabs button").forEach((b) => b.addEventListener("click", () => {
+  pagePin = b.dataset.page === pageSugg ? null : b.dataset.page;
+  pinMode = mode;
+  setPage(b.dataset.page);
+}));
+$("#pg-auto").addEventListener("click", () => { pagePin = null; setPage(pageSugg); });
+$("#pg-edit").addEventListener("click", () => {
+  editing = !editing;
+  document.body.classList.toggle("editing", editing);
+  $("#pg-edit").classList.toggle("on", editing);
+  $("#pg-edit").textContent = editing ? "Fertig" : "Seite anpassen";
+  $("#pg-editor").hidden = !editing;
+  if (editing) renderChips();
+});
+document.body.dataset.page = page;
 applyLayout();
 (() => {
   let drag = null; // { card, x, y, active, target, after, col }
@@ -1680,11 +1845,18 @@ applyLayout();
       drag.target.classList.add(drag.after ? "drop-after" : "drop-before");
     } else if (drag.col) drag.col.classList.add("hot");
   }
-  $("#layout-reset").addEventListener("click", () => { localStorage.removeItem(LAYOUT_KEY); applyLayout(); });
+  $("#layout-reset").addEventListener("click", () => { localStorage.removeItem(pageKey(page)); applyLayout(); });
 })();
 function applyMode(m) {
   mode = m;
   document.body.dataset.mode = m;
+  applyView();
+}
+// the tiles follow the page: a flight page picked on foot shows the ship tiles (empty), and the other way round
+function applyView() {
+  const inVeh = mode === "flight" || mode === "vehicle";
+  const m = page === "foot" ? (inVeh ? "foot" : mode || "foot") : inVeh ? mode : "flight";
+  viewMode = m;
   document.querySelectorAll("[data-show]").forEach((el) => {
     const entry = el.dataset.show.split(" ").find((e) => e.replace("?", "") === m);
     el.dataset.optional = entry && entry.endsWith("?") ? "1" : "";
@@ -2545,15 +2717,15 @@ const vtolOn = (vs) => { const g = enumName(vs?.flight?.state?.vtol, "VEHICLE_CO
 const doorsOpen = (vs) => { const d = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_"); return d ? d === "OPENED" : undefined; };
 const doorsLocked = (vs) => { const d = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_"); return d ? d === "LOCKED" : undefined; };
 const CONTROLS = [
-  { id: "power", big: true, icon: "i-power", label: "Gesamt", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
-  { id: "engines", big: true, icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
+  { id: "power", rail: true, icon: "i-power", label: "Energie", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
+  { id: "engines", rail: true, icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
   { id: "shields", big: true, icon: "i-shield", label: "Schilde", state: (vs) => vs?.power?.shield_generators, on: "v_power_set_shields_on", off: "v_power_set_shields_off" },
   { id: "weapons", big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
   { id: "ready", icon: "i-ready", label: "Flugbereit", once: "v_flightready" },
-  { id: "lights", icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
-  { id: "gear", icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
-  { id: "vtol", icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
-  { id: "doors", icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
+  { id: "lights", rail: true, icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
+  { id: "gear", rail: true, icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
+  { id: "vtol", rail: true, icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
+  { id: "doors", rail: true, icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
   { id: "qt", icon: "i-quantum", label: "Quantum", once: "v_toggle_qdrive_engagement", word: "ein/aus" },
   { id: "ping", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
   { id: "lock", icon: "i-lock", label: "Schloss", state: doorsLocked, on: "v_lock_all_doors", off: "v_unlock_all_doors", words: ["offen", "verriegelt"] },
@@ -2571,7 +2743,7 @@ const CONTROLS = [
   { id: "m-mod3", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 3", once: "v_mining_use_consumable3", word: "aktivieren" },
   { id: "m-jettison", box: "#mine-laser", msg: "#mine-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
-  { id: "atc", icon: "i-atc", label: "Lande-/Startfreigabe", once: "v_atc_request", word: "bei ATC anfragen", wide: true },
+  { id: "atc", rail: true, icon: "i-atc", label: "ATC", once: "v_atc_request", word: "Freigabe", title: "Lande-/Startfreigabe bei ATC anfragen" },
   // salvage
   { id: "s-flight", box: "#salv-modes", msg: "#salv-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
   { id: "s-mode", box: "#salv-modes", msg: "#salv-msg", icon: "i-salvage", label: "Bergungsmodus", once: "v_set_salvage_mode", word: "wechseln", opmode: "SALVAGE" },
@@ -2610,13 +2782,16 @@ const pwEls = {};
 for (const c of CONTROLS) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = `pw ${c.big ? "" : "small"} ${c.wide ? "wide" : ""} off`;
+  b.className = c.rail ? "pw rb off" : `pw ${c.big ? "" : "small"} ${c.wide ? "wide" : ""} off`;
+  if (c.title) b.title = c.title;
   b.innerHTML = `${c.icon ? `<svg class="ico"><use href="#${c.icon}"/></svg>` : ""}<span><b>${esc(c.label)}</b><span class="st">—</span></span>`;
   b.hidden = true;
   b.addEventListener("click", () => pressControl(c));
-  (c.box ? $(c.box) : c.big ? $("#pw-grid") : $("#pw-row")).appendChild(b);
+  (c.box ? $(c.box) : c.rail ? $("#rail") : c.big ? $("#pw-grid") : $("#pw-row")).appendChild(b);
   pwEls[c.id] = b;
 }
+// the rail always in the same order, top to bottom
+for (const id of ["atc", "power", "engines", "gear", "vtol", "lights", "doors"]) $("#rail").appendChild(pwEls[id]);
 // mining module names per ship class (the game does not report them), shown on the module buttons
 const modKey = () => `sc-mine-mods:${lastVehicle?.class_name || lastVehicle?.name || ""}`;
 const modNames = () => { try { return JSON.parse(localStorage.getItem(modKey())) || []; } catch { return []; } };
@@ -2675,7 +2850,7 @@ function renderPower(vs) {
     // pending ends when the state flipped or after 3 s
     if (b.classList.contains("pending") && !c.once &&
         (String(st) !== b.dataset.from || Date.now() - Number(b.dataset.since) > 3000)) b.classList.remove("pending");
-    const cls = (c.once ? "pw small" : `pw ${c.big ? "" : "small"} ${st ? "on" : "off"}`) + (c.wide ? " wide" : "") +
+    const cls = (c.rail ? `pw rb${c.once ? "" : st ? " on" : " off"}` : c.once ? "pw small" : `pw ${c.big ? "" : "small"} ${st ? "on" : "off"}`) + (c.wide ? " wide" : "") +
       (c.danger ? " danger" : "") + (c.opmode && opMode === c.opmode ? " on" : "");
     const want = cls + (b.classList.contains("pending") ? " pending" : "");
     if (b.className !== want) b.className = want;
@@ -2841,19 +3016,13 @@ function render(f) {
   loadPowerBudget(vs);
   opMode = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_") || null;
   set("mine-mode", vs && opMode ? OPMODE[opMode] || opMode : "");
-  const mineCard = document.getElementById("card-mining");
-  if (mineCard.dataset.optional) {
-    // in the normal views only for mining ships, or on foot where something can be mined (FPS)
-    const miner = !!vs && !!pbData && (/mining/i.test(pbData.role || "") || "WeaponMining" in (pbData.groups || {}));
-    mineCard.hidden = situ === "mining" ? false : mode === "foot" ? !resData : !miner;
-  }
   const role = pbData?.role || "";
-  const salv = document.getElementById("card-salvage");
-  if (salv.dataset.optional) salv.hidden = !(situ === "salvage" || (!!vs && /salvag/i.test(role)));
+  updatePage(vs, role, pbData?.groups);
+  // in flight the page decides which tiles are shown; on foot mining only where something can be mined (FPS)
+  const mineCard = document.getElementById("card-mining");
+  if (mineCard.dataset.optional) mineCard.hidden = !resData;
   set("salv-mode", situ === "salvage" ? OPMODE.SALVAGE : "");
-  const cargo = document.getElementById("card-cargo");
-  if (cargo.dataset.optional) cargo.hidden = !(!!vs && /freight|cargo|haul|transport/i.test(role));
-  set("cargo-role", cargo.hidden ? "" : role);
+  set("cargo-role", vs ? role : "");
   if (pbData && (!lastPbRender || performance.now() - lastPbRender > 500)) { lastPbRender = performance.now(); renderPowerBudget(vs); }
   const ins = vs?.flight?.instruments;
   const spd = num(ins?.speed);

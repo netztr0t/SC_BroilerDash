@@ -24,7 +24,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
   - [Auftrag](#auftrag)
   - [Energie & Steuerung](#energie--steuerung)
   - [Abbau: Signatur-Rechner und Scan-Ergebnis](#abbau-signatur-rechner-und-scan-ergebnis)
-  - [Kacheln anordnen, Sprache, Einheiten](#kacheln-anordnen-sprache-einheiten)
+  - [Seiten anpassen, Sprache, Einheiten](#seiten-anpassen-sprache-einheiten)
   - [Tablet oder Handy](#tablet-oder-handy)
 - [Datenschutz](#datenschutz)
 - [Häufige Probleme](#häufige-probleme)
@@ -41,7 +41,8 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Boost |
 | **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki (eingeklappt, Klick klappt sie auf); alle angenommenen Aufträge der Sitzung zum Durchblättern |
-| **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
+| **Schalterleiste** (rechts) | ATC, Energie, Triebwerke, Fahrwerk, VTOL, Licht, Türen – immer am selben Platz |
+| **Energie & Steuerung** | Schilde, Waffen, Flugbereit, Quantum, Ping, Schloss; Energiebudget des Kraftwerks |
 | **Quantum-Antrieb** | Quantum-Treibstoff; Route als Grafik: Absprungort, Ziel, Schiffsposition, Ankunft, Restdistanz, Tempo; Spool und Kalibrierung |
 | **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
 | **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste; Schalter für Waffenmodus, Gimbal, Staffelfeuer, Lead/Lag, Funkruf an das Ziel |
@@ -109,7 +110,8 @@ Scannen, Abbau, zu Fuß, Bodenfahrzeug).
 Was immer gleich ist, steht oben in der **Kopfzeile**: links der Pilot mit den Vitalwerten, rechts der Standort mit
 Umgebung, Jurisdiktion, aUEC und CrimeStat. Ab etwa 1440 px Breite ist das eine Zeile, darunter rückt der Standort in
 eine zweite.
-Darunter folgen drei Spalten:
+Darunter liegt die **Seitenleiste** mit *Zu Fuß* und den Flug-Seiten *Kampf*, *Abbau*, *Bergung* und *Fracht*,
+dann folgen drei Spalten:
 
 | Spalte | Inhalt |
 |---|---|
@@ -117,10 +119,22 @@ Darunter folgen drei Spalten:
 | **Schiff** | Energie & Steuerung, Flug, Schilde & Rumpf, Quantum, Systeme, Tempo-Verlauf |
 | **Situation** | was du gerade tust: Abbau, Bergung, Waffen, Fracht |
 
-Die Kacheln in **Situation** erscheinen für Schiffe, die dafür gebaut sind (laut Star Citizen Wiki: Mining-, Bergungs-,
-Frachtschiffe, bewaffnete Schiffe). Wechselt dein Sitz in den Scan-/Mining-, Bergungs- oder Waffenmodus, rückt die passende
-Kachel nach oben und leuchtet, und oben steht z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen
-werden breiter. In schmalen Fenstern rutscht *Situation* unter die anderen Spalten.
+**Seiten:** Jede Seite hat ihre eigenen Kacheln und ihre eigene Anordnung. Das Dashboard wählt die Seite selbst:
+- zu Fuß die Seite *Zu Fuß*;
+- im Schiff die Seite zum Sitzmodus (Scan/Mining → *Abbau*, Bergung → *Bergung*, Waffen/Turm → *Kampf*). Wechselst du
+  zurück in den Flugmodus, bleibt die Seite stehen;
+- sonst die Seite, für die das Schiff gebaut ist (laut Star Citizen Wiki: Mining-, Bergungs-, Frachtschiff), und
+  *Kampf* für alle anderen.
+
+Ein Punkt am Reiter zeigt die vorgeschlagene Seite. Klickst du einen anderen Reiter an, bleibt diese Seite, bis du
+ein- oder aussteigst oder auf **Automatisch** klickst. Die Kachel der aktuellen Situation leuchtet, und oben steht
+z. B. „Im Flug · Kampf“. Eine Spalte ohne Inhalt klappt weg, die anderen werden breiter. In schmalen Fenstern rutscht
+*Situation* unter die anderen Spalten.
+
+**Schalterleiste:** In Schiff und Fahrzeug stehen rechts am Rand, von oben nach unten, **ATC** (Lande-/Startfreigabe),
+**Energie**, **Triebwerke**, **Fahrwerk**, **VTOL**, **Licht** und **Türen** – mit großem Symbol und dem Zustand
+darunter. Die Leiste bleibt beim Scrollen stehen und gilt für alle Seiten. Was das Schiff nicht hat (z. B. VTOL),
+fehlt. Auf dem Handy liegt die Leiste unten am Bildschirm.
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten
@@ -131,8 +145,8 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
 
 | Ansicht | Wann | Was zu sehen ist |
 |---|---|---|
-| **Flug** | an der Steuerung eines Raumschiffs | alle drei Spalten |
-| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | Vor Ort, Fahrzeug (Tempo, Licht, Türen, Zustand) |
+| **Flug** | an der Steuerung eines Raumschiffs | alle drei Spalten, Schalterleiste |
+| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | wie Flug, ohne Quantum |
 | **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vor Ort; Abbau, wenn es hier Handabbau gibt; Waffen, wenn vorhanden |
 | **Menü** | Hauptmenü, Laden | Auftrag, Ereignisse |
 
@@ -157,10 +171,8 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
 ### Energie & Steuerung
 
 Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eingeschaltet sein:
-- Energie gesamt, Triebwerke, Schilde und Waffen
-- Flugbereit, Licht, Fahrwerk, Türen, Schloss
-- Quantum und Ping
-- **Lande-/Startfreigabe** beim ATC
+- in der **Schalterleiste** rechts: Lande-/Startfreigabe beim ATC, Energie gesamt, Triebwerke, Fahrwerk, VTOL, Licht, Türen
+- in der Kachel: Schilde und Waffen, Flugbereit, Schloss, Quantum und Ping
 
 - Das Spiel nimmt Aktionen nur an, wenn sein Fenster aktiv ist und du im passenden Sitz sitzt. Deshalb holt das
   Dashboard das Spielfenster vor jeder Aktion kurz nach vorn. Am bequemsten bedienst du es vom Tablet oder Handy aus,
@@ -230,13 +242,19 @@ Voraussetzungen für das Auto-Lesen:
 > Das Auto-Lesen ist mit nachgebauten Testbildern geprüft. Sieht das HUD in deinem Schiff anders aus und wird nichts
 > erkannt, zeigt die Statuszeile z. B. „Scan-Ergebnis halb gelesen“. Ein Screenshot davon hilft beim Anpassen.
 
-### Kacheln anordnen, Sprache, Einheiten
+### Seiten anpassen, Sprache, Einheiten
 
+Jede Seite (*Zu Fuß*, *Kampf*, *Abbau*, *Bergung*, *Fracht*) lässt sich einzeln einrichten:
+- **Kacheln ein- und ausblenden:** *Seite anpassen* (rechts über den Spalten) öffnet die Liste der Kacheln dieser
+  Seite. Ein Klick blendet eine Kachel aus (durchgestrichen) oder wieder ein. *Fertig* schließt die Liste.
 - **Kacheln verschieben:** an der Titelzeile ziehen, mit Maus oder Finger.
   - Lässt du eine Kachel auf einer anderen fallen, landet sie davor oder dahinter.
   - Eine Kachel lässt sich auch in eine andere Spalte ziehen; auf die freie Fläche unter einer Spalte gezogen, landet sie am Ende.
   - Am Fensterrand scrollt die Seite mit.
-  - Die Anordnung gilt für alle Ansichten. *Kachel-Anordnung zurücksetzen* (unten rechts) stellt den Standard wieder her.
+- *Seite zurücksetzen* (in der Liste) stellt den Standard der Seite wieder her.
+- Gespeichert wird im Browser des Geräts. Der PC und jedes Tablet oder Handy haben also ihre eigene Einrichtung,
+  z. B. am PC alles und auf dem Tablet nur Auftrag und Abbau.
+- Eine Anordnung aus älteren Versionen ist der Ausgangspunkt für alle Seiten.
 - **Sprache:** Deutsch oder Englisch über die Flaggen oben rechts. Texte, die das Spiel selbst liefert (z. B. Missionsziele),
   bleiben in der Spielsprache.
 - **Tempo:** Ein Klick auf die Einheit schaltet zwischen km/h und m/s um.
