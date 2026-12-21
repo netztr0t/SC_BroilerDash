@@ -111,7 +111,7 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 | `GET /gear` | Ausrüstung aus den `<AttachmentReceived>`-Zeilen der `Game.log`: `{found, at, items:[{port, class, id, kind, children}]}`. `Body_ItemPort` startet einen neuen Satz; dasselbe `id` an einem neuen Port ist ein Umstecken (Holster → Hand); Magazin/Modul/Optik hängen am zuletzt gemeldeten Gegenstand |
 | `GET /maker-logo?maker=&class=` | SVG-Logo des Herstellers aus dem deutschen Wiki (`Kategorie:Logo_(Unternehmen)`), Name aus der Telemetrie oder dem Klassen-Kürzel (`GRIN_…`); nur die URL, der Browser lädt das Bild (CDN erlaubt CORS, es wird per CSS-`mask` in Akzentfarbe gezeichnet) |
 | `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |
-| `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
+| `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigename und Bild (`/item-name` → `{found, name, image}`; Bild vom Gegenstand, sonst vom Grundmodell; nur Bild-Hosts, auf die die Wiki-API verweist) |
 | `GET /actions` | vom Spiel gemeldete Aktionen |
 | `POST /action` | Aktion auslösen (nur Aktionen aus `ALLOWED_ACTIONS`) |
 | `GET/POST /tablet` | Tablet-Zugang: Status mit Link und QR-Code (SVG) bzw. `{on, new_key}`; nur vom PC |

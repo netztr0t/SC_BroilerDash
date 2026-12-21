@@ -743,6 +743,12 @@
   .gear-row .slot.hand { color: var(--accent); }
   .gear-row small { grid-column: 1 / -1; color: var(--ink-2); font-size: 11.5px; }
   .gear-row .n { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .gear-row.pic { grid-template-columns: 76px 1fr auto; align-items: center; padding: 4px 0; }
+  .gear-row.pic small { grid-column: 2 / -1; }
+  .gear-pic { grid-row: span 2; width: 76px; height: 44px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .35);
+              border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+  .gear-pic img { width: 100%; height: 100%; object-fit: cover; }
+  .gear-pic.none::before { content: ""; width: 18px; height: 18px; border: 1px dashed var(--ink-2); border-radius: 3px; opacity: .5; }
   .gear .note { color: var(--ink-2); font-size: 12px; }
   .pw-grid, .pw-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .pw-row { margin-top: 8px; }
@@ -1965,14 +1971,22 @@ pollContracts();
 // ------------------------------------------------- equipment
 // The telemetry knows nothing about what the player carries; Game.log does (bridge: /gear). The game
 // only writes what is put on, not what is dropped or used up: the list is as of the last change.
-const gearNames = new Map();
-function gearName(cls) {
+const gearNames = new Map(); // class -> {name, image} from the wiki
+function gearInfo(cls) {
   if (!gearNames.has(cls)) {
     gearNames.set(cls, null);
     fetch(`/item-name?${new URLSearchParams({ class: cls })}`).then((r) => r.json())
-      .then((d) => { if (d.found && d.name) { gearNames.set(cls, d.name); renderGear(); } }).catch(() => gearNames.delete(cls));
+      .then((d) => { if (d.found && d.name) { gearNames.set(cls, { name: d.name, image: d.image || "" }); renderGear(); } }).catch(() => gearNames.delete(cls));
   }
-  return gearNames.get(cls) || cls.replace(/_/g, " ");
+  return gearNames.get(cls) || { name: cls.replace(/_/g, " "), image: "" };
+}
+const gearName = (cls) => gearInfo(cls).name;
+// picture of an item (hotlinked from the wiki's image hosts; nothing is stored)
+function gearPic(cls) {
+  const img = gearInfo(cls).image;
+  return /^https:\/\/(media\.starcitizen\.tools|cstone\.space|cdn\.star-citizen\.wiki)\//.test(img)
+    ? `<span class="gear-pic"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
+    : `<span class="gear-pic none"></span>`;
 }
 const GEAR_GROUPS = [["weapon", "Waffen", "Weapons"], ["utility", "Werkzeug & Gadgets", "Tools & gadgets"],
   ["grenade", "Granaten", "Grenades"], ["medical", "Medizin", "Medical"], ["ammo", "Ersatzmagazine", "Spare magazines"],
@@ -2008,19 +2022,20 @@ function renderGear() {
       // counted by type
       const count = new Map();
       for (const i of list) count.set(i.class, (count.get(i.class) || 0) + 1);
-      rows = [...count].map(([cls, n]) => `<div class="gear-row"><b><span class="n">${n}×</span>${esc(gearName(cls))}</b><span></span></div>`);
+      rows = [...count].map(([cls, n]) => `<div class="gear-row pic">${gearPic(cls)}<b><span class="n">${n}×</span>${esc(gearName(cls))}</b><span></span></div>`);
     } else {
       const order = (i) => (/hand/i.test(i.port) ? 0 : 1);
       rows = list.sort((a, b) => order(a) - order(b) || a.port.localeCompare(b.port)).map((i) => {
         const [slot, hand] = gearSlot(i.port);
         const kids = i.children.map((c) => gearName(c.class)).join(" · ");
-        return `<div class="gear-row"><b>${esc(gearName(i.class))}</b><span class="slot${hand ? " hand" : ""}">${esc(slot)}</span>${kids ? `<small>+ ${esc(kids)}</small>` : ""}</div>`;
+        const pic = kind === "armor" ? "" : gearPic(i.class);
+        return `<div class="gear-row${pic ? " pic" : ""}">${pic}<b>${esc(gearName(i.class))}</b><span class="slot${hand ? " hand" : ""}">${esc(slot)}</span>${kids ? `<small>+ ${esc(kids)}</small>` : ""}</div>`;
       });
     }
     html.push(`<div class="gear-g"><div class="res-h"><span>${esc(t(de, en))}</span><span></span></div>${rows.join("")}</div>`);
   }
-  html.push(`<div class="res-src">${esc(t("Aus der Game.log: das Spiel meldet nur Angelegtes – Verbrauchtes oder Abgelegtes verschwindet erst beim nächsten Umziehen oder Spawn. Namen: Star Citizen Wiki.",
-    "From Game.log: the game only reports what is put on – used or dropped items disappear at the next change of clothes or spawn. Names: Star Citizen Wiki."))}</div>`);
+  html.push(`<div class="res-src">${esc(t("Aus der Game.log: das Spiel meldet nur Angelegtes – Verbrauchtes oder Abgelegtes verschwindet erst beim nächsten Umziehen oder Spawn. Namen und Bilder: Star Citizen Wiki.",
+    "From Game.log: the game only reports what is put on – used or dropped items disappear at the next change of clothes or spawn. Names and pictures: Star Citizen Wiki."))}</div>`);
   const out = html.join("");
   if (box._html !== out) { box._html = out; box.innerHTML = out; }
 }

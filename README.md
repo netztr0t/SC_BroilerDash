@@ -50,7 +50,7 @@ Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
 | **Fracht** | Ladebereich bei ATC anfragen, Andocken, Türen, flüchtige Fracht abwerfen |
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen den Namen des Moduls, den du unter „Module benennen“ je Schiff einträgst – das Spiel meldet die Module nicht), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
-| **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen aus dem Wiki |
+| **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen und (außer bei der Rüstung) Bildern aus dem Wiki |
 | **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
 | **Ereignisse, Verlauf** | Ereignisprotokoll, Tempo der letzten 60 s |
 

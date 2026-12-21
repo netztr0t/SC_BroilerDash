@@ -643,16 +643,38 @@ class ItemNames:
         with self._lock:
             if class_name in self._cache:
                 return self._cache[class_name]
-        query = urllib.parse.urlencode({"filter[class_name]": class_name, "page[size]": 50})
         try:
-            data = MissionLookup._get(f"https://api.star-citizen.wiki/api/items?{query}") or {}
+            hit = self._exact(class_name)
+            result = {"found": True, "name": hit["name"]} if hit and hit.get("name") else {"found": False}
+            # a picture: the item's own, else its base model's (paint variants often have none)
+            base, image = class_name, self._image(hit)
+            for _ in range(2):
+                if image or "_" not in base:
+                    break
+                base = base.rsplit("_", 1)[0]
+                image = self._image(self._exact(base))
+            if result["found"] and image:
+                result["image"] = image
         except (OSError, ValueError) as err:  # offline: don't cache
             return {"found": False, "error": str(err)}
-        hit = next((it for it in data.get("data") or [] if (it.get("class_name") or "").lower() == class_name.lower()), None)
-        result = {"found": True, "name": hit["name"]} if hit and hit.get("name") else {"found": False}
         with self._lock:
             self._cache[class_name] = result
         return result
+
+    @staticmethod
+    def _exact(class_name: str) -> dict | None:
+        query = urllib.parse.urlencode({"filter[class_name]": class_name, "page[size]": 50})
+        data = MissionLookup._get(f"https://api.star-citizen.wiki/api/items?{query}") or {}
+        return next((it for it in data.get("data") or [] if (it.get("class_name") or "").lower() == class_name.lower()), None)
+
+    @staticmethod
+    def _image(hit: dict | None) -> str:
+        """First picture URL of a wiki item, from the hosts the wiki API itself links to."""
+        for img in (hit or {}).get("images") or []:
+            url = img.get("thumbnail_url") or img.get("original_url") or ""
+            if re.match(r"https://(media\.starcitizen\.tools|cstone\.space|cdn\.star-citizen\.wiki)/", url):
+                return url
+        return ""
 
 
 ITEM_NAMES = ItemNames()
