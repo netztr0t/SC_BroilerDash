@@ -37,7 +37,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 
 | Kachel | Inhalt |
 |---|---|
-| **Flug / Fahrzeug** | Bild des Schiffs, daneben Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk; darunter die Schilde (jede Seite einzeln, 1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff und Boost |
+| **Flug / Fahrzeug** | Bild des Schiffs, daneben Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk; darunter die Schilde als Draufsicht mit leuchtenden Bögen je Seite (1, 2 oder 4 – je nach Schiff; drei Ladeschichten, Farbe nach Ladung, Aufblitzen bei Treffern), Rumpf, Wasserstoff und Boost |
 | **Vitalwerte** (Kopfzeile) | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls als Symbol und Wert; unter 50 % gelb, unter 25 % rot |
 | **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki (eingeklappt, Klick klappt sie auf); alle angenommenen Aufträge der Sitzung zum Durchblättern |
 | **Schalterleiste** (rechts) | ATC, Energie, Triebwerke, Fahrwerk, VTOL, Licht, Türen – immer am selben Platz |

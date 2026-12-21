@@ -189,11 +189,21 @@
                              margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
   #card-flight.nodata .flight-int { display: none; }
   #card-flight .flight-int:has(> #shield-box[hidden]) { grid-template-columns: 1fr; }
-  #card-flight .flight-int .shields { margin: 0; gap: 4px; }
-  #card-flight .flight-int .face { padding: 3px 4px 5px; }
-  #card-flight .flight-int .face .k { font-size: 10px; }
-  #card-flight .flight-int .face .v { font-size: 13px; }
-  #card-flight .flight-int .face.center .v { font-size: 18px; }
+  /* shields: top view, the ship in the middle, one glowing arc per shield face in three charge layers */
+  .shields .sh-viz { display: block; width: 100%; max-width: 250px; height: auto; margin: 0 auto; color: var(--accent); overflow: visible; }
+  .sh-ring { fill: none; stroke: currentColor; stroke-opacity: .3; stroke-width: .8; stroke-dasharray: 2 4; animation: sh-spin 14s linear infinite; }
+  @keyframes sh-spin { to { stroke-dashoffset: -60; } }
+  .sh-face { color: var(--accent); filter: url(#sh-glow); }
+  .sh-face[data-s="warning"] { color: var(--warning); }
+  .sh-face[data-s="serious"] { color: var(--serious); }
+  .sh-face[data-s="critical"] { color: var(--critical); }
+  .sh-band { fill: none; stroke: currentColor; stroke-width: 4.2; transition: opacity .5s; }
+  .sh-face.hit { animation: sh-hit .7s ease-out; }
+  @keyframes sh-hit { 0%, 20% { color: #fff; } }
+  .sh-v { fill: var(--ink); font-size: 10.5px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .sh-ship { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-linejoin: round; }
+  .sh-total { fill: #fff; font-size: 17px; font-weight: 300; text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .sh-cap { fill: var(--ink-2); font-size: 7.5px; letter-spacing: .14em; text-transform: uppercase; text-anchor: middle; }
   #card-flight .flight-int .meter { margin: 0 0 7px; }
   #card-flight .flight-int .meter:last-child { margin-bottom: 0; }
   #card-flight .flight-int .meter .lbl { font-size: 11px; }
@@ -251,30 +261,6 @@
 
   .section-k { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 8px; }
 
-  /* Shield faces: front on top, back below, left/right at the sides */
-  .shields { display: grid; grid-template-columns: 1fr 1.2fr 1fr; grid-template-rows: auto auto auto; gap: 6px; margin-bottom: 12px; }
-  .face { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; text-align: center; position: relative; overflow: hidden; }
-  .face .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--series-1); width: 0; }
-  .face[data-s="warning"] .bar { background: var(--warning); }
-  .face[data-s="serious"] .bar { background: var(--serious); }
-  .face[data-s="critical"] .bar { background: var(--critical); }
-  .face .k { font-size: 11px; color: var(--ink-2); }
-  .face .v { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .face.center { border: none; display: flex; flex-direction: column; justify-content: center; }
-  .face.center .v { font-size: 22px; }
-  #f-front { grid-column: 2; grid-row: 1; }
-  #f-left { grid-column: 1; grid-row: 2; }
-  #f-total { grid-column: 2; grid-row: 2; }
-  #f-right { grid-column: 3; grid-row: 2; }
-  #f-back { grid-column: 2; grid-row: 3; }
-  /* The game sends 1 face (bubble shield), 2 (front/back) or 4 (quadrants): show only what exists. */
-  #shield-box[data-faces="1"] { grid-template-columns: 1fr; }
-  #shield-box[data-faces="1"] .face:not(.center) { display: none; }
-  #shield-box[data-faces="1"] #f-total { grid-column: 1; grid-row: 1; border: 1px solid var(--border); padding: 12px 8px 14px;
-    background: radial-gradient(ellipse at center, rgba(var(--acc-rgb), .12), transparent 70%); }
-  #shield-box[data-faces="2"] #f-left, #shield-box[data-faces="2"] #f-right { visibility: hidden; }
-  #f-total .bar { display: none; }
-  #shield-box[data-faces="1"] #f-total .bar { display: block; }
 
   /* Annunciators */
   .ann { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -714,11 +700,6 @@
   .meter .val { color: #fff; font-weight: 500; }
   .flag { border-radius: 0; letter-spacing: .04em; }
 
-  .face { border-radius: 0; border-color: var(--border); background: rgba(var(--acc-rgb), .05);
-          clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-  .face .bar { height: 3px; box-shadow: 0 0 6px var(--accent-glow); }
-  .face.center { background: none; clip-path: none; }
-  .face.center .v { font-size: 26px; font-weight: 300; color: #fff; text-shadow: 0 0 14px var(--accent-glow); }
 
   .ann div { border-radius: 0; background: rgba(0, 0, 0, .25); }
   .ann .nominal { border-color: rgba(62, 224, 143, .5); box-shadow: inset 0 0 10px rgba(62, 224, 143, .12); }
@@ -1111,11 +1092,19 @@
       </div>
       <div class="flight-int">
       <div class="shields" id="shield-box">
-        <div class="face" id="f-front"><div class="k">Vorne</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-left"><div class="k">Links</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face center" id="f-total"><div class="k" data-k="shield-total-k">Schilde gesamt</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-right"><div class="k">Rechts</div><div class="v">—</div><div class="bar"></div></div>
-        <div class="face" id="f-back"><div class="k">Hinten</div><div class="v">—</div><div class="bar"></div></div>
+        <svg class="sh-viz" viewBox="0 0 200 164" aria-hidden="true">
+          <defs>
+            <filter id="sh-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <radialGradient id="sh-core"><stop offset="0" stop-color="currentColor" stop-opacity=".2"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+          </defs>
+          <ellipse cx="100" cy="82" rx="64" ry="51" fill="url(#sh-core)"/>
+          <ellipse class="sh-ring" cx="100" cy="82" rx="52" ry="40"/>
+          <g id="sh-arcs"></g>
+          <svg class="sh-ship" x="84" y="47" width="32" height="32"><use href="#i-ship"/></svg>
+          <text class="sh-total" id="sh-total" x="100" y="100">—</text>
+          <text class="sh-cap" x="100" y="111" data-k="shield-total-k">Schilde</text>
+        </svg>
       </div>
       <div class="int-meters">
       <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
@@ -3056,6 +3045,24 @@ async function pressControl(c) {
     b.classList.remove("pending");
   }
 }
+// shield picture: 1 face (bubble), 2 (front/back) or 4 (quadrants), as the game reports them
+const SH_LAYOUT = { 1: [[-1, -90, 360, "Rundumschild"]], 2: [[0, -90, 180, "Vorne"], [1, 90, 180, "Hinten"]],
+  4: [[0, -90, 90, "Vorne"], [3, 0, 90, "Rechts"], [1, 90, 90, "Hinten"], [2, 180, 90, "Links"]] };
+const shLast = {};
+function shArc(a0, a1, rx, ry) {
+  const P = (a) => `${(100 + rx * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(82 + ry * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
+  if (a1 - a0 >= 359.9) return `M${P(a0)} A${rx} ${ry} 0 1 1 ${P(a0 + 180)} A${rx} ${ry} 0 1 1 ${P(a0)}`;
+  return `M${P(a0)} A${rx} ${ry} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(a1)}`;
+}
+function buildShield(n) {
+  $("#sh-arcs").innerHTML = SH_LAYOUT[n].map(([i, mid, span, name]) => {
+    const gap = span >= 360 ? 0 : 5, a0 = mid - span / 2 + gap, a1 = mid + span / 2 - gap;
+    const bands = [[80, 64], [86, 69], [92, 74]].map(([rx, ry]) => `<path class="sh-band" d="${shArc(a0, a1, rx, ry)}"/>`).join("");
+    const rad = mid * Math.PI / 180, lx = 100 + 64 * Math.cos(rad), ly = 82 + 49 * Math.sin(rad) + 3.5;
+    const label = span >= 360 ? "" : `<text class="sh-v" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">—</text>`;
+    return `<g class="sh-face" data-i="${i}"><title>${esc(name)}</title>${bands}${label}</g>`;
+  }).join("");
+}
 // a switch with state shows it in its picture (gear out/in, doors open/shut, ...)
 function ctlIcon(b, id) {
   const u = b.querySelector(".ico use");
@@ -3339,24 +3346,27 @@ function render(f) {
   const lowStd = { warning: 50, danger: 25, critical: 10 };
   const sh = vs?.shields;
   const total = num(sh?.level);
-  const totalEl = document.getElementById("f-total");
-  totalEl.querySelector(".v").textContent = pct(total);
   const faces = sh?.faces || [];
   const shBox = document.getElementById("shield-box");
-  const nFaces = String(faces.length || 4);
-  if (shBox.dataset.faces !== nFaces) shBox.dataset.faces = nFaces;
-  set("shield-total-k", faces.length === 1 ? "Rundumschild" : "Schilde");
-  if (faces.length === 1) {
-    totalEl.querySelector(".bar").style.width = ok(total) ? `${Math.max(0, Math.min(1, total)) * 100}%` : "0";
-    totalEl.dataset.s = level(ok(total) ? total * 100 : undefined, lowStd);
+  const nFaces = faces.length === 1 ? 1 : faces.length === 2 ? 2 : 4;
+  if (shBox.dataset.faces !== String(nFaces)) { shBox.dataset.faces = String(nFaces); buildShield(nFaces); }
+  set("shield-total-k", nFaces === 1 ? "Rundumschild" : "Schilde");
+  $("#sh-total").textContent = pct(total);
+  for (const g of document.querySelectorAll("#sh-arcs .sh-face")) {
+    const i = Number(g.dataset.i), r = i < 0 ? total : num(faces[i]);
+    const v = ok(r) ? Math.max(0, Math.min(1, r)) : 0;
+    // three layers: the outer one goes first, the inner one last
+    g.querySelectorAll(".sh-band").forEach((b, k) => { b.style.opacity = (0.1 + 0.9 * Math.max(0, Math.min(1, v * 3 - k))).toFixed(2); });
+    g.dataset.s = level(ok(r) ? r * 100 : undefined, lowStd);
+    const tEl = g.querySelector(".sh-v");
+    if (tEl) tEl.textContent = pct(r);
+    const key = `${nFaces}:${i}`;
+    if (ok(r) && shLast[key] !== undefined && r < shLast[key] - 0.005) { // took a hit: the face flashes
+      g.classList.remove("hit"); g.getBoundingClientRect(); g.classList.add("hit");
+      clearTimeout(g._hit); g._hit = setTimeout(() => g.classList.remove("hit"), 700);
+    }
+    if (ok(r)) shLast[key] = r;
   }
-  [["f-front", 0], ["f-back", 1], ["f-left", 2], ["f-right", 3]].forEach(([id, i]) => {
-    const el = document.getElementById(id);
-    const r = num(faces[i]);
-    el.querySelector(".v").textContent = pct(r);
-    el.querySelector(".bar").style.width = ok(r) ? `${Math.max(0, Math.min(1, r)) * 100}%` : "0";
-    el.dataset.s = level(ok(r) ? r * 100 : undefined, lowStd);
-  });
   const hull = num(vs?.health);
   meter("m-hull", hull, pct(hull), level(ok(hull) ? hull * 100 : undefined, lowStd));
   const h2 = num(ins?.hydrogen_fuel), qf = num(ins?.quantum_fuel);
