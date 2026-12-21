@@ -2004,9 +2004,9 @@ function rememberMission(c) {
 }
 // Contracts from the game's Game.log (via the bridge): every contract accepted in this game
 // session, with its objectives. The telemetry adds the tracked one with live details.
-let logContracts = [];
+let logContracts = [], logSession = "";
 function pollContracts() {
-  fetch("/contracts").then((r) => r.json()).then((d) => { logContracts = d.contracts || []; renderContract(); })
+  fetch("/contracts").then((r) => r.json()).then((d) => { logContracts = d.contracts || []; logSession = d.session_start || ""; renderContract(); })
     .catch(() => {}).finally(() => setTimeout(pollContracts, 4000));
 }
 pollContracts();
@@ -2113,7 +2113,11 @@ function contractEntries() {
   // same contract, so it goes too (and is dropped from the saved list)
   const ended = logContracts.filter((c) => c.state !== "active");
   const logTime = (ts) => Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(ts || "") ? ts : `${ts}Z`); // Game.log times are UTC
-  const finished = (m) => ended.some((c) => normTitle(c.title) === normTitle(m.title) && m.seen >= logTime(c.accepted));
+  // a saved contract only lives in the game session it was last tracked in (after a restart the game
+  // reports it again once you track it), and not past its end time
+  const sess = logSession ? logTime(logSession) : 0;
+  const finished = (m) => ended.some((c) => normTitle(c.title) === normTitle(m.title) && m.seen >= logTime(c.accepted)) ||
+    (sess && m.seen < sess) || (m.ends && m.ends < Date.now());
   if (missions.some(finished)) { missions = missions.filter((m) => !finished(m)); saveMissions(); }
   for (const m of missions) {
     const t = normTitle(m.title);

@@ -179,8 +179,9 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
   meldet – auch wenn das Spiel sie noch eine Weile als „verfolgt“ sendet, und auch nach einem Neustart des Spiels
   (das Dashboard liest dafür die gesicherten Logs der letzten 24 Stunden mit). Ihre Erze zählen dann nicht mehr für den
   Signatur-Abgleich.
-- Mit **‹ ›** oder den Schnellwahl-Knöpfen blätterst du durch die Aufträge. Frühere Aufträge bleiben im Browser
-  gespeichert; mit ✕ entfernst du sie.
+- Mit **‹ ›** oder den Schnellwahl-Knöpfen blätterst du durch die Aufträge. Früher verfolgte Aufträge merkt sich der
+  Browser, aber nur bis zum nächsten Neustart des Spiels oder bis ihre Zeit abgelaufen ist. Verfolgst du einen
+  Auftrag nach dem Neustart wieder, erscheint er wieder. Mit ✕ entfernst du einen gemerkten Auftrag sofort.
 - Aktiv setzen geht nur im Spiel: *mobiGlas → Verträge → Auftrag wählen → Verfolgen*.
 
 ![Quantum-Sprung mit Auftrag](docs/bilder/dashboard-quantum.webp)
