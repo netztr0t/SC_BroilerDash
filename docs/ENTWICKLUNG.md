@@ -1,0 +1,156 @@
+# Entwicklung
+
+[← zurück zur Übersicht](../README.md)
+
+## Aufbau
+
+```
+Star Citizen ──gRPC 127.0.0.1:2942──► bridge.py ──HTTP/SSE :8742──► Browser (web/index.html)
+                                         │
+                                         ├── Game.log (nur lesen)        → Auftragsliste
+                                         ├── Star Citizen Wiki API       → Missionen, Orte, Rohstoffe, Fahrzeuge
+                                         └── Windows-Texterkennung       → Auto-Lesen (nur wenn eingeschaltet)
+```
+
+Browser können kein gRPC. `bridge.py` liest den Telemetrie-Stream, wandelt ihn in JSON um und schickt ihn per
+Server-Sent Events an die Seite. Die Oberfläche ist eine einzige Datei (`web/index.html`) ohne Build-Schritt
+und ohne Fremdbibliotheken.
+
+| Datei / Ordner | Inhalt |
+|---|---|
+| `bridge.py` | gRPC-Client, HTTP-Server, Wiki-Abfragen, Game.log-Leser, Texterkennung |
+| `web/index.html` | die ganze Oberfläche (HTML, CSS, JS) |
+| `web/signatures.json` | mitgelieferte Erz-Signaturen (Auszug aus der Wiki API) |
+| `mock_server.py` | Test-Server mit erfundenen Daten, Passphrase `mock` |
+| `proto/` | Proto-Dateien aus dem Star Citizen SDK (unverändert) |
+| `generated/` | aus `proto/` erzeugter Python-Code (nicht eingecheckt) |
+| `start.bat` | richtet `.venv` und `generated/` ein und startet die Bridge |
+| `build.ps1`, `installer/`, `tools/` | Installer bauen (PyInstaller + Inno Setup), Programm-Icon |
+| `AKTIONEN.md` | alle Aktionen, die das Spiel über `ListTriggerableActions` meldet |
+| `docs/` | diese Doku und die Screenshots |
+
+## Optionen
+
+```bat
+.venv\Scripts\python bridge.py [Optionen]
+```
+
+| Option | Zweck |
+|---|---|
+| `--mock` | mit `mock_server.py` statt dem Spiel verbinden |
+| `--passphrase …` | Passphrase (sonst `passphrase.txt`, Umgebungsvariable `SC_TELEMETRY_PASSPHRASE` oder Abfrage im Browser) |
+| `--target host:port` | andere gRPC-Adresse (Standard `127.0.0.1:2942`) |
+| `--port 9000` | anderer HTTP-Port (Standard 8742) |
+| `--host 0.0.0.0` | Dashboard im LAN freigeben (`http://<PC-IP>:8742/`). **Ohne Anmeldung**, nur im eigenen Netz verwenden |
+| `--remote-actions` | Schalter auch von anderen Geräten im LAN erlauben (sonst nur vom PC selbst) |
+| `--no-focus` | Spielfenster vor Aktionen nicht nach vorn holen |
+| `--game-log PFAD` | Pfad zur `Game.log` (Standard: wird auf allen Laufwerken gesucht, LIVE/PTU/EPTU/…) |
+| `--no-game-log` | `Game.log` nicht lesen (keine Auftragsliste) |
+| `--open` / `--no-open` | Browser beim Start öffnen oder nicht |
+
+Tablet als Bedienteil: `bridge.py --host 0.0.0.0 --remote-actions` und auf dem Tablet `http://<PC-IP>:8742/` öffnen.
+
+## Test ohne Spiel
+
+```bat
+.venv\Scripts\python mock_server.py            :: Port 2943, Passphrase "mock"
+.venv\Scripts\python bridge.py --mock
+```
+
+Der Mock spielt eine Schleife ab. Mit `--offset` springst du direkt an eine Stelle:
+
+| Offset (s) | Abschnitt |
+|---|---|
+| 0 | Start, Flug |
+| 30 | Quantum-Sprung |
+| 70 | Gefecht |
+| 95 | Scannen |
+| 105 | Abbau |
+| 120 | zu Fuß |
+| 136 | Bodenfahrzeug |
+
+Zwei Aufträge wechseln sich ab, damit Auftragswechsel und Revisionen getestet werden.
+
+## HTTP-Schnittstelle der Bridge
+
+| Pfad | Inhalt |
+|---|---|
+| `GET /events` | SSE-Stream mit den Telemetrie-Frames als JSON |
+| `GET /mission?…` | Missionsbeschreibung aus der Wiki API |
+| `GET /resources?…` | Rohstoffe eines Orts |
+| `GET /signatures` | Erz-Signaturen aller Orte |
+| `GET /contracts` | Aufträge der laufenden Sitzung aus der `Game.log` |
+| `GET /vehicle-image`, `/faction-image` | Bild-URL im Wiki (das Bild lädt der Browser selbst) |
+| `GET /vehicle-power`, `/components`, `/item-name` | Energiebudget, Bauteile, Anzeigenamen |
+| `GET /actions` | vom Spiel gemeldete Aktionen |
+| `POST /action` | Aktion auslösen (nur Aktionen aus `ALLOWED_ACTIONS`) |
+| `GET/POST /scan-ocr` | Status bzw. Ein/Aus des Auto-Lesens (`{on, seat}`, POST nur von localhost) |
+
+## Auto-Lesen (Texterkennung)
+
+Die Klasse `ScanReader` in `bridge.py` liest mit der Windows-Texterkennung (`Windows.Media.Ocr`, Python-Pakete
+`winrt-*`) und Pillow (`ImageGrab`).
+- Sie arbeitet nur, solange die Seite alle paar Sekunden `on` sendet.
+- Gelesen wird nur, wenn das Spielfenster vorne ist und `seat` wahr ist.
+- Bilder bleiben im Speicher und werden nach dem Lesen verworfen.
+
+**RS-Zahl:**
+1. Lesebereiche in dieser Reihenfolge: um die letzte Fundstelle, die Bildmitte (alle 0,6 s), das ganze Fenster (alle 3 s).
+2. Nur weiße Schrift bleibt erhalten. Dafür wird das Minimum aus R, G und B gebildet und mit einem Schwellwert verglichen.
+3. Die Zahl muss das k-fache (1 bis 60) einer Erz-Signatur sein, auf 0,2 % genau.
+4. Sie gilt, wenn sie zweimal gleich gelesen wurde.
+
+**Feld SCAN RESULTS:**
+1. Gesucht wird rechts der Mitte, jedes vierte Mal im ganzen Fenster. Danach folgt der Leser der Fundstelle.
+2. Helle Schrift jeder Farbe bleibt erhalten (Maximum aus R, G und B).
+3. Erkannt wird das Feld an den drei Beschriftungen *MASS / RESISTANCE / INSTABILITY* oder deutsch
+   *MASSE / WIDERSTAND / INSTABILITÄT*. Sie müssen untereinander stehen, links bündig und gleichmäßig verteilt sein.
+4. Jeder Wert steht rechts neben seiner Beschriftung. Findet die erste Erkennung ihn nicht, wird die Zeile einzeln,
+   vergrößert und auf mehrere Arten nochmal gelesen. Strenge Prüfungen (`_p_mass`, `_p_res`, `_p_inst`) verwerfen
+   halbe Treffer.
+5. Die Farbe des Widerstands, Rot gegen Grün im Wert, ergibt `side`: 1 = der Laser erhöht ihn, −1 = der Laser senkt ihn.
+6. Ein Stein gilt, wenn Masse und Widerstand zweimal gleich gelesen wurden. Danach erscheint er in `rock` von `/scan-ocr`.
+7. `rock_why` sagt, woran es zuletzt lag, z. B. „Feld gesehen, Widerstand nicht gelesen“.
+
+Zum Ausprobieren kann `_rock()` direkt mit einem Bild gefüttert werden: `_grab` ersetzen, sodass es einen Ausschnitt
+des Testbilds liefert.
+
+## Signatur-Tabelle neu erzeugen
+
+Die Bridge sammelt die Tabelle aus allen Orten mit Rohstoffen in der Wiki API (gut 230 Abrufe, ca. 30 s). Sie
+speichert sie als `signatures.json` im Programmordner, bei der Installation unter `%APPDATA%\SC-Telemetrie`, und
+erneuert sie nach 7 Tagen im Hintergrund. Den mitgelieferten Stand aktualisieren:
+
+```bat
+.venv\Scripts\python -c "import json,bridge; open('web/signatures.json','w',encoding='utf-8').write(json.dumps(bridge.SignatureTable.build(),ensure_ascii=False))"
+```
+
+## Installer bauen
+
+Voraussetzungen: Python 3.11+ und [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 -Version 1.0.1
+```
+
+Ergebnis: `build-out/installer/SC-Telemetrie-Setup-<version>.exe`, rund 19 MB.
+- Die Datei enthält Python, gRPC, die Texterkennungs-Pakete und `web/`.
+- Installiert wird nur für den aktuellen Benutzer, ohne Adminrechte.
+- `passphrase.txt` ist nicht enthalten.
+
+## Nach einem Patch
+
+Die API ist laut CIG zwischen Patches nicht abwärtskompatibel. Fehlen nach einem Patch Werte:
+1. Die Proto-Dateien aus [cig-oss/starcitizen-sdk](https://github.com/cig-oss/starcitizen-sdk)
+   (`crates/sc-telemetry-proto/proto`) nach `proto/` kopieren.
+2. Den Ordner `generated/` löschen.
+3. `start.bat` ausführen; es erzeugt `generated/` neu.
+
+## Regeln für Beiträge
+
+- **Nie einchecken:** `passphrase.txt`, Spielernamen, Logdateien, Screenshots aus dem echten Spiel mit
+  persönlichen Daten. Die `.gitignore` deckt die üblichen Fälle ab.
+- **Keine Spielgrafiken, Logos oder Modelle von CIG** im Repository. Bilder werden nur zur Laufzeit aus dem Wiki
+  geladen. Screenshots für die Doku entstehen mit `mock_server.py`, externe Bilder ausgeblendet.
+- **An externe Dienste** nur Namen und IDs aus dem Spiel schicken, nie Spielerdaten.
+- **Aktionen:** nur auf ausdrücklichen Klick des Spielers, keine Automatisierung (CIG Developer Terms).

@@ -1,0 +1,244 @@
+# SC BroilerDash – Live-Dashboard für Star Citizen
+
+Ein Dashboard für den zweiten Monitor, das Tablet oder das Handy. Es zeigt live, was in Star Citizen gerade passiert:
+Schiff, Schilde, Vitalwerte, Standort, Auftrag, Quantum-Antrieb, Energie und Abbau. Über die offizielle
+**Game Telemetry API** von Star Citizen (ab Alpha 5.0) lassen sich auch einige Schiffsfunktionen schalten.
+
+> **Inoffiziell.** Dieses Projekt ist unabhängig und wird weder von Roberts Space Industries noch von
+> Cloud Imperium Games unterstützt oder empfohlen. Star Citizen ist eine Marke von Cloud Imperium Games.
+
+![Dashboard im Flug](docs/bilder/dashboard-flug.webp)
+
+*Alle Bilder zeigen Testdaten aus `mock_server.py`. Schiffsbilder und Fraktionslogos, die das Dashboard zur
+Laufzeit aus dem Wiki lädt, sind in den Screenshots ausgeblendet.*
+
+---
+
+## Inhalt
+
+- [Was es kann](#was-es-kann)
+- [Installation](#installation)
+- [Im Spiel einschalten](#im-spiel-einschalten)
+- [Bedienung](#bedienung)
+  - [Ansichten](#ansichten)
+  - [Auftrag](#auftrag)
+  - [Energie & Steuerung](#energie--steuerung)
+  - [Abbau: Signatur-Rechner und Scan-Ergebnis](#abbau-signatur-rechner-und-scan-ergebnis)
+  - [Kacheln anordnen, Sprache, Einheiten](#kacheln-anordnen-sprache-einheiten)
+- [Datenschutz](#datenschutz)
+- [Häufige Probleme](#häufige-probleme)
+- [Datenquellen und Lizenzen](#datenquellen-und-lizenzen)
+- [Für Entwickler](docs/ENTWICKLUNG.md)
+
+---
+
+## Was es kann
+
+| Kachel | Inhalt |
+|---|---|
+| **Flug / Fahrzeug** | Tempo (km/h oder m/s), Höhe, Radarhöhe, Steigrate, Kurs, G-Last, Modus, Fahrwerk, Bild des Schiffs |
+| **Schilde & Rumpf** | jede Schildseite einzeln (1, 2 oder 4 – je nach Schiff), Rumpf, Wasserstoff, Quantum-Treibstoff, Boost |
+| **Vitalwerte** | Gesundheit, Sauerstoff, Hunger, Durst, Körpertemperatur, Puls, Umgebung (Temperatur, Strahlung, Atemluft) |
+| **Auftrag** | verfolgter Auftrag mit Ziel, Zeitlimit und Beschreibung aus dem Wiki; alle angenommenen Aufträge der Sitzung zum Durchblättern |
+| **Energie & Steuerung** | Schalter für Energie, Triebwerke, Schilde, Waffen, Licht, Fahrwerk, Türen, Quantum, Ping, Landefreigabe (ATC); Energiebudget des Kraftwerks |
+| **Quantum-Antrieb** | Ziel, Ankunft, Restdistanz, Spool und Kalibrierung |
+| **Systeme** | Warnleuchten, Energie- und Flugassistenz-Status |
+| **Waffen** | Feuerbereitschaft, Täuschkörper, Störsender, Waffenliste |
+| **Abbau** | Mining-Schalter, Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität) |
+| **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
+| **Standort, Ereignisse, Verlauf** | Ort, Jurisdiktion, aUEC, CrimeStat, Ereignisprotokoll, Tempo der letzten 60 s |
+
+<table>
+<tr>
+<td width="62%"><img src="docs/bilder/dashboard-kampf.webp" alt="Gefecht mit Warnungen"><br><em>Im Gefecht: Schilde nach Seiten, Warnungen bei Treibstoff und Temperatur, Rohstoffe am Mond</em></td>
+<td width="38%"><img src="docs/bilder/abbau-scan.webp" alt="Abbau mit Scan-Ergebnis"><br><em>Abbau: Scan-Ergebnis und Signatur-Rechner</em></td>
+</tr>
+</table>
+
+---
+
+## Installation
+
+### Für Spieler: Installer
+
+1. `SC-Telemetrie-Setup-<version>.exe` ausführen. Die Installation braucht keine Adminrechte, und Python ist schon enthalten.
+   Den Installer gibt es unter **Releases** oder du baust ihn selbst (siehe [Entwicklung](docs/ENTWICKLUNG.md#installer-bauen)).
+2. **SC Telemetrie** aus dem Startmenü starten. Ein kleines Konsolenfenster öffnet sich (offen lassen), dazu der Browser
+   mit dem Dashboard.
+3. Beim ersten Start fragt das Dashboard nach der **Passphrase** aus dem Spiel (siehe unten). Sie wird nur auf deinem PC
+   gespeichert (`%APPDATA%\SC-Telemetrie`).
+
+### Aus dem Quellcode
+
+Voraussetzung: Windows und Python 3.11 oder neuer.
+
+```bat
+git clone https://github.com/netztr0t/SC_BroilerDash.git
+cd SC_BroilerDash
+start.bat
+```
+
+`start.bat` richtet beim ersten Mal die Python-Umgebung ein, erzeugt den gRPC-Code und öffnet http://localhost:8742/.
+Die Passphrase kann auch in eine Datei `passphrase.txt` (eine Zeile) neben `bridge.py` – diese Datei wird nie
+eingecheckt.
+
+Ohne Spiel ausprobieren: `start.bat --mock` spielt eine Schleife mit Testdaten ab (Start, Quantum-Sprung, Gefecht,
+Scannen, Abbau, zu Fuß, Bodenfahrzeug).
+
+---
+
+## Im Spiel einschalten
+
+**Options → Comms, FOIP, VR & Head Tracking**
+
+| Einstellung | Wofür |
+|---|---|
+| **Game Telemetry = Yes** | Pflicht. Darunter steht die Passphrase, die das Dashboard einmal braucht. |
+| **Game Telemetry Actions = Yes** | Nur für die Schalter unter *Energie & Steuerung* und *Abbau*. Ohne zeigt das Dashboard nur an. |
+
+---
+
+## Bedienung
+
+### Ansichten
+
+Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen nicht flackert, wartet es dafür
+0,8 s auf stabile Daten.
+
+| Ansicht | Wann | Schwerpunkt |
+|---|---|---|
+| **Flug** | an der Steuerung eines Raumschiffs | Flug, Schilde, Energie, Quantum, Waffen |
+| **Quantum-Sprung** | während des Sprungs | wie Flug, Tempo in Mio. km/h |
+| **Mining** | Scan- oder Mining-Modus | Abbau-Kachel groß, Signatur-Rechner, Scan-Ergebnis |
+| **Fahrzeug** | Bodenfahrzeug, Gravlev, Boot | Tempo, Licht, Türen, Zustand |
+| **Zu Fuß** | ohne Fahrzeug (auch EVA, Mitfahrer) | Vitalwerte groß, Standort, Rohstoffe, Auftrag |
+| **Menü** | Hauptmenü, Laden | Standort, Ereignisse |
+
+![Zu Fuß](docs/bilder/dashboard-zu-fuss.webp)
+
+### Auftrag
+
+- Oben steht der **verfolgte Auftrag** mit aktuellem Ziel, Fortschritt und Zeitlimit. Die Beschreibung kommt aus dem
+  Star Citizen Wiki, wenn es den Auftrag kennt.
+- Die API liefert nur den verfolgten Auftrag. **Alle anderen angenommenen Aufträge** der laufenden Sitzung liest das
+  Dashboard aus der `Game.log` des Spiels: Titel, Belohnungs-Tags (`[BP]` = möglicher Bauplan, XP), alle Ziele mit
+  Häkchen und ob der Auftrag abgeschlossen oder abgebrochen wurde.
+- Mit **‹ ›** oder den Schnellwahl-Knöpfen blätterst du durch die Aufträge. Frühere Aufträge bleiben im Browser
+  gespeichert; mit ✕ entfernst du sie.
+- Aktiv setzen geht nur im Spiel: *mobiGlas → Verträge → Auftrag wählen → Verfolgen*.
+
+![Quantum-Sprung mit Auftrag](docs/bilder/dashboard-quantum.webp)
+
+### Energie & Steuerung
+
+Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eingeschaltet sein:
+- Energie gesamt, Triebwerke, Schilde und Waffen
+- Flugbereit, Licht, Fahrwerk, Türen, Schloss
+- Quantum und Ping
+- **Lande-/Startfreigabe** beim ATC
+
+- Das Spiel nimmt Aktionen nur an, wenn sein Fenster aktiv ist und du im passenden Sitz sitzt. Deshalb holt das
+  Dashboard das Spielfenster vor jeder Aktion kurz nach vorn. Am bequemsten bedienst du es vom Tablet oder Handy aus,
+  siehe [Entwicklung → Optionen](docs/ENTWICKLUNG.md#optionen).
+- Selbstzerstörung und Schleudersitz sind gesperrt. CIG begrenzt die Zahl der Aktionen stark; sie sind für Eingaben
+  des Spielers gedacht, nicht für Automatisierung.
+- Das **Energiebudget** zeigt die Leistung des Kraftwerks und den Bedarf je System bei Volllast. Die Werte gelten für
+  die Serienausstattung laut Wiki.
+- Unter *Ausstattung* kannst du eigene Kraftwerke, Schildgeneratoren und Kühler eintragen; sie werden im Browser
+  gespeichert.
+- Die aktuelle Pip-Verteilung liefert die API nicht. Umverteilen geht nur im Spiel.
+
+### Abbau: Signatur-Rechner und Scan-Ergebnis
+
+**Signatur-Rechner.** Gib die Zahl ein, die beim Radar-Ping an einem Vorkommen steht. Das Dashboard rechnet aus,
+welches Erz in welcher Anzahl dahintersteckt, z. B. *7770 = 2× Agricium*.
+- Die Signatur eines Erzes ist überall gleich. Der Ort entscheidet nur, welche Erze vorkommen.
+- Erze des aktuellen Orts stehen oben, die übrigen sind durchgestrichen („nicht an diesem Ort“).
+- Im All fallen Hand- und ROC-Vorkommen weg.
+
+**Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs aus). Das Dashboard liest beim Scannen mit der Texterkennung von
+Windows vom Bildschirm:
+
+| Was | Woher | Ergebnis |
+|---|---|---|
+| **RS-Zahl** | weiße Zahl am gescannten Objekt, nahe dem Fadenkreuz | wird in den Signatur-Rechner eingetragen |
+| **Masse** | Feld *SCAN RESULTS / Scan-Ergebnisse* | in kg |
+| **Widerstand** | ebenda | in %. **Rot** heißt: dein Laser erhöht ihn; **grün**: dein Laser senkt ihn (der Laser ist bereits eingerechnet) |
+| **Instabilität** | ebenda | Zahl, wie im Spiel |
+| **Name und Zusammensetzung** | ebenda, wenn lesbar | Gestein und Anteile in % |
+
+So arbeitet das Auto-Lesen:
+- Ein Wert gilt erst, wenn er **zweimal gleich** gelesen wurde. Eine RS-Zahl muss außerdem zu einer Erz-Signatur passen.
+- Verschwindet das Scan-Ergebnis, bleibt der letzte Stein abgeblendet stehen, mit seinem Alter („vor 31 s“).
+- Englische und deutsche Spieltexte werden erkannt.
+
+Voraussetzungen für das Auto-Lesen:
+- Star Citizen läuft im Modus **Rahmenlos** oder **Fenster**. Bei exklusivem Vollbild sieht Windows nur Schwarz.
+- Das Spielfenster ist im Vordergrund, und du sitzt in einem Fahrzeug.
+- Eine Dashboard-Seite mit Häkchen ist offen. Schließt du sie, hört das Lesen nach wenigen Sekunden auf.
+
+> Das Auto-Lesen ist mit nachgebauten Testbildern geprüft. Sieht das HUD in deinem Schiff anders aus und wird nichts
+> erkannt, zeigt die Statuszeile z. B. „Scan-Ergebnis halb gelesen“. Ein Screenshot davon hilft beim Anpassen.
+
+### Kacheln anordnen, Sprache, Einheiten
+
+- **Kacheln verschieben:** an der Titelzeile ziehen, mit Maus oder Finger.
+  - Lässt du eine Kachel auf einer anderen fallen, landet sie davor oder dahinter.
+  - Beim Ziehen erscheinen unter jeder Spalte Felder „Hier ablegen“ für die freie Fläche dort.
+  - Am Fensterrand scrollt die Seite mit.
+  - Die Anordnung wird je Ansicht gespeichert. *Kachel-Anordnung zurücksetzen* (unten rechts) stellt den Standard wieder her.
+- **Sprache:** Deutsch oder Englisch über die Flaggen oben rechts. Texte, die das Spiel selbst liefert (z. B. Missionsziele),
+  bleiben in der Spielsprache.
+- **Tempo:** Ein Klick auf die Einheit schaltet zwischen km/h und m/s um.
+
+![Englische Oberfläche](docs/bilder/dashboard-englisch.webp)
+
+---
+
+## Datenschutz
+
+- Das Dashboard läuft **nur auf deinem PC** (http://localhost:8742). Ohne die Option `--host` ist es von anderen
+  Geräten aus nicht erreichbar.
+- Die **Passphrase** bleibt auf deinem PC und wird nie verschickt.
+- An das Wiki ([api.star-citizen.wiki](https://api.star-citizen.wiki), [starcitizen.tools](https://starcitizen.tools))
+  gehen nur Namen und IDs aus dem Spiel:
+  - Missions-ID und -Titel
+  - Orts-, Fahrzeug-, Klassen- und Jurisdiktionsnamen
+  - Bauteilnamen
+
+  Nicht dabei sind dein Spielername und deine Werte.
+- Die **Game.log** wird nur gelesen, nie verändert und nie verschickt.
+- **Auto-Lesen** wertet das Bild im Speicher aus und verwirft es sofort. Es wird nichts gespeichert und nichts verschickt.
+  Ohne Häkchen wird nichts gelesen.
+
+---
+
+## Häufige Probleme
+
+| Problem | Lösung |
+|---|---|
+| „Nicht verbunden“ | Spiel läuft? *Game Telemetry = Yes*? Passphrase richtig (sie ändert sich, wenn du sie im Spiel neu erzeugst)? |
+| Schalter tun nichts | *Game Telemetry Actions = Yes* einschalten und im passenden Sitz sitzen |
+| Keine Auftragsliste | Die `Game.log` wurde nicht gefunden: Bridge mit `--game-log "D:\…\StarCitizen\LIVE\Game.log"` starten |
+| Auto-Lesen: „wartet – Spielfenster nicht im Vordergrund“ | Ins Spiel klicken. Gelesen wird nur, wenn Star Citizen vorne ist |
+| Auto-Lesen findet nichts | Spiel auf *Rahmenlos* oder *Fenster* stellen; HUD-Helligkeit nicht zu niedrig |
+| Nach einem Patch fehlen Werte | Die API ist zwischen Patches nicht abwärtskompatibel, siehe [Entwicklung → Nach einem Patch](docs/ENTWICKLUNG.md#nach-einem-patch) |
+
+---
+
+## Datenquellen und Lizenzen
+
+- **Telemetrie:** offizielle Star Citizen Game Telemetry API. `proto/` enthält die unveränderten Proto-Dateien aus dem
+  [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) unter den Star Citizen Developer Terms
+  (`proto/LICENSE-StarCitizen-Developer-Terms.txt`, `proto/NOTICE.txt`).
+- **Missionen, Orte, Rohstoffe, Fahrzeuge, Bauteile:** [Star Citizen Wiki API](https://api.star-citizen.wiki).
+  `web/signatures.json` ist ein mitgelieferter Auszug der Erz-Signaturen.
+- **Fahrzeugbilder und Fraktionslogos:** werden zur Laufzeit von [starcitizen.tools](https://starcitizen.tools) geladen
+  und sind nicht im Projekt enthalten. Bilder © Cloud Imperium Games.
+- **Icons und Optik:** eigene SVG-Icons im Holo-Stil. Spiel-Icons und Logos sind nicht enthalten, denn CIGs
+  Entwicklerbedingungen erlauben sie nicht.
+- CIG-Regeln: Das Dashboard automatisiert kein Gameplay und verschafft keinen unfairen Vorteil.
+
+---
+
+This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.

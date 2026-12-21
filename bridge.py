@@ -1,0 +1,1710 @@
+"""Bridge from the Star Citizen Telemetry API (gRPC) to a browser dashboard.
+
+Browsers cannot speak gRPC directly, so this script connects to the game's
+local gRPC server, turns every frame into JSON and pushes it to the dashboard
+over Server-Sent Events (SSE). It also serves the dashboard page itself.
+
+    python bridge.py                     # connect to the game on 127.0.0.1:2942
+    python bridge.py --mock              # use mock_server.py instead (port 2943)
+
+The passphrase comes from --passphrase, the SC_TELEMETRY_PASSPHRASE environment
+variable, or passphrase.txt (next to this script; in the installed app under
+%APPDATA%\\SC-Telemetrie). Without one, the dashboard asks for it in the browser.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+import sys
+import webbrowser
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+FROZEN = getattr(sys, "frozen", False)  # running as the PyInstaller-built SC-Telemetrie.exe
+HERE = Path(__file__).resolve().parent
+BUNDLE = Path(getattr(sys, "_MEIPASS", HERE))  # where bundled files (web/) live
+sys.path.insert(0, str(HERE / "generated"))
+
+import grpc  # noqa: E402
+from google.protobuf.json_format import MessageToDict  # noqa: E402
+
+from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc  # noqa: E402
+
+WEB_DIR = BUNDLE / "web"
+CONFIG_DIR = Path(os.environ.get("APPDATA", str(HERE))) / "SC-Telemetrie" if FROZEN else HERE
+PASS_FILE = CONFIG_DIR / "passphrase.txt"
+GAME_TARGET = "127.0.0.1:2942"
+MOCK_TARGET = "127.0.0.1:2943"
+MOCK_PASSPHRASE = "mock"
+
+
+class Hub:
+    """Holds the latest frame and connection status and wakes waiting SSE clients."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._version = 0
+        self.frame_json: str | None = None
+        self.status_json: str = json.dumps({"state": "starting", "detail": ""})
+
+    def publish_frame(self, frame: dict) -> None:
+        with self._cond:
+            self.frame_json = json.dumps(frame, separators=(",", ":"))
+            self._version += 1
+            self._cond.notify_all()
+
+    def publish_status(self, state: str, detail: str = "") -> None:
+        with self._cond:
+            self.status_json = json.dumps({"state": state, "detail": detail})
+            if state != "connected":
+                self.frame_json = None
+            self._version += 1
+            self._cond.notify_all()
+
+    def wait(self, seen: int, timeout: float) -> int:
+        with self._cond:
+            self._cond.wait_for(lambda: self._version != seen, timeout=timeout)
+            return self._version
+
+
+class Secret:
+    """The passphrase; the dashboard can replace it while the bridge runs."""
+
+    def __init__(self, value: str | None) -> None:
+        self.value = value
+        self.changed = threading.Event()
+
+    def set(self, value: str) -> None:
+        self.value = value
+        self.changed.set()
+
+
+class ContractLatch:
+    """Keeps the tracked contract's details between frames.
+
+    The game sends ActorContract.details only once per revision (per gRPC
+    client); later frames carry just the revision. Like ContractLatch in the
+    SDK's sc-telemetry-client: keep the details of the current revision and
+    put them back into every frame, so every browser tab sees them.
+    """
+
+    def __init__(self) -> None:
+        self.revision = 0
+        self.details: dict | None = None
+
+    def apply(self, frame: dict) -> None:
+        state = frame.get("actor", {}).get("state")
+        tracked = state.get("tracked_contract") if state else None
+        if not tracked or not tracked.get("revision"):
+            self.revision, self.details = 0, None  # no contract tracked
+            return
+        revision = tracked["revision"]
+        if "details" in tracked:
+            self.revision, self.details = revision, tracked["details"]
+        elif revision == self.revision and self.details is not None:
+            tracked["details"] = self.details
+        # else: new revision whose details haven't arrived yet - show nothing until they do
+
+
+WIKI_API = "https://api.star-citizen.wiki/api/missions"
+UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
+
+
+class MissionLookup:
+    """Looks up mission texts in the Star Citizen Wiki API (community data mined from the game files).
+
+    First by the contract id the telemetry sends, then by the contract's base title.
+    Results are cached per contract id, so each mission is fetched once.
+    """
+
+    def __init__(self) -> None:
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _get(url: str) -> dict | None:
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "sc-dashboard"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                return None
+            raise
+
+    @staticmethod
+    def base_title(title: str) -> str:
+        # "Cease and Desist - (Kwame Slavik) 150 XP" -> "Cease and Desist"
+        title = title.split(" - (", 1)[0]
+        title = re.sub(r"\s*\(?\d+\s*XP\)?\s*$", "", title)
+        return title.strip()
+
+    @staticmethod
+    def _summary(m: dict, match: str) -> dict:
+        def clean(text):
+            # "[TargetName|Last]" -> "[TargetName]": placeholders the game fills in
+            text = re.sub(r"</?EM\d*>", "", text or "")  # HUD emphasis markup
+            return re.sub(r"\[([^\]|]+)\|[^\]]*\]", r"[\1]", text).strip()
+        return {
+            "found": True,
+            "match": match,  # "id" = exactly this mission, "title" = a mission with the same title
+            "title": clean(m.get("title")),
+            "description": clean(m.get("description")),
+            "mission_type": m.get("mission_type"),
+            "giver": m.get("mission_giver"),
+            "reward_min": m.get("reward_min"),
+            "reward_max": m.get("reward_max"),
+            "currency": m.get("reward_currency"),
+            "enemies_min": m.get("enemy_count_min"),
+            "enemies_max": m.get("enemy_count_max"),
+            "minutes": m.get("time_to_complete_minutes"),
+            "reputation": m.get("reputation_amount"),
+            "illegal": m.get("illegal"),
+            "version": m.get("game_version") or m.get("version"),
+            "url": m.get("web_url"),
+        }
+
+    def lookup(self, contract_id: str, title: str) -> dict:
+        key = contract_id or "title:" + title
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        search_url = "https://starcitizen.tools/index.php?" + urllib.parse.urlencode({"search": self.base_title(title)})
+        result = {"found": False, "search_url": search_url}
+        try:
+            if contract_id and UUID_RE.match(contract_id):
+                data = self._get(f"{WIKI_API}/{contract_id}")
+                if data:
+                    result = self._summary(data.get("data", data), "id")
+            base = self.base_title(title)
+            if not result["found"] and base:
+                query = urllib.parse.urlencode({"filter[title]": base, "limit": 10})
+                data = self._get(f"{WIKI_API}?{query}") or {}
+                hits = [m for m in data.get("data", []) if m.get("title", "").strip().lower() == base.lower()]
+                if hits:
+                    full = self._get(f"{WIKI_API}/{hits[0]['uuid']}") or {}
+                    result = self._summary(full.get("data", full) or hits[0], "title")
+            result["search_url"] = search_url
+        except (OSError, ValueError) as err:  # offline or bad answer: don't cache, try again later
+            return {"found": False, "error": str(err), "search_url": search_url}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+MISSIONS = MissionLookup()
+
+WIKI_LOCATIONS = "https://api.star-citizen.wiki/api/locations"
+
+
+class ResourceLookup:
+    """Mineable/harvestable resources of the player's location, from the Star Citizen Wiki API.
+
+    The telemetry names the location hierarchy (system > planet > moon > outpost). We look the
+    names up innermost first and use the first location the wiki has resource data for.
+    """
+
+    def __init__(self) -> None:
+        self._by_name: dict[tuple[str, str], dict | None] = {}
+        self._cache: dict[tuple, dict] = {}
+        self._lock = threading.Lock()
+
+    def _find(self, name: str, system: str) -> dict | None:
+        key = (name.lower(), system.lower())
+        if key in self._by_name:
+            return self._by_name[key]
+        query = urllib.parse.urlencode({"filter[name]": name, "limit": 20})
+        data = MissionLookup._get(f"{WIKI_LOCATIONS}?{query}") or {}
+        hits = [loc for loc in data.get("data", []) if loc.get("name", "").strip().lower() == name.lower()]
+        same_system = [loc for loc in hits if not system or loc.get("system", "").lower() == system.lower()]
+        found = (same_system or hits or [None])[0]
+        self._by_name[key] = found
+        return found
+
+    @staticmethod
+    def _summary(loc: dict) -> dict:
+        groups = []
+        for g in loc.get("resources") or []:
+            items = []
+            for r in g.get("resources") or []:
+                mats = r.get("materials") or []
+                items.append({
+                    "label": r.get("label") or r.get("name"),
+                    "tier": r.get("tier"),
+                    "signature": r.get("signature"),
+                    "chance": mats[0].get("relative_probability_percent") if mats else None,
+                })
+            items.sort(key=lambda i: -(i["chance"] or 0))
+            groups.append({
+                "mining_type": g.get("mining_type") or g.get("group_name"),
+                "kind": g.get("resource_kind"),
+                "share_min": g.get("group_probability_min_percent"),
+                "share_max": g.get("group_probability_max_percent"),
+                "items": items,
+            })
+        return {
+            "found": bool(groups),
+            "location": loc.get("name"),
+            "type": (loc.get("type") or {}).get("name"),
+            "version": loc.get("version"),
+            "url": loc.get("web_url"),
+            "groups": groups,
+        }
+
+
+    def lookup(self, names: list[str], system: str) -> dict:
+        key = (tuple(n.lower() for n in names), system.lower())
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        result = {"found": False, "searched": names}
+        try:
+            for name in names:  # innermost first
+                loc = self._find(name, system)
+                if loc and loc.get("has_resources"):
+                    full = MissionLookup._get(f"{WIKI_LOCATIONS}/{loc['uuid']}?include=resources") or {}
+                    summary = self._summary(full.get("data", full))
+                    if summary["found"]:
+                        summary["exact"] = name == names[0]
+                        result = summary
+                        break
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err), "searched": names}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+RESOURCES = ResourceLookup()
+
+
+class SignatureTable:
+    """Radar signature of every mineable ore, gathered from all wiki locations with resources.
+
+    The signature of an ore is the same everywhere; the location only decides which ores occur.
+    The wiki returns resources one location at a time (the list ignores include=resources), so
+    the table is built once in the background, kept in CONFIG_DIR and renewed after a week.
+    Until then the snapshot shipped in web/signatures.json answers.
+    """
+
+    MAX_AGE = 7 * 24 * 3600
+    FILE = "signatures.json"
+
+    def __init__(self) -> None:
+        self._table: dict | None = None
+        self._lock = threading.Lock()
+        self._building = False
+
+    @staticmethod
+    def build() -> dict:
+        uuids: list[str] = []
+        page = 1
+        while True:
+            query = urllib.parse.urlencode({"filter[has_resources]": "true", "page[size]": 100, "page[number]": page})
+            data = MissionLookup._get(f"{WIKI_LOCATIONS}?{query}") or {}
+            uuids += [loc["uuid"] for loc in data.get("data", []) if loc.get("uuid")]
+            last = (data.get("meta") or {}).get("last_page") or 1
+            if page >= last:
+                break
+            page += 1
+        ores: dict[tuple, dict] = {}
+        version = None
+        for uuid in uuids:
+            loc = MissionLookup._get(f"{WIKI_LOCATIONS}/{uuid}?include=resources")
+            if not loc:
+                continue
+            summary = ResourceLookup._summary(loc.get("data", loc))
+            version = version or summary.get("version")
+            for g in summary["groups"]:
+                for it in g["items"]:
+                    if not it["label"] or not it["signature"]:
+                        continue
+                    key = (it["label"], it["signature"])
+                    ore = ores.setdefault(key, {"label": it["label"], "signature": it["signature"],
+                                                "tier": it["tier"], "mining_type": g["mining_type"],
+                                                "kind": g["kind"], "locations": 0})
+                    ore["locations"] += 1
+        return {"built": int(time.time()), "version": version, "location_count": len(uuids),
+                "ores": sorted(ores.values(), key=lambda o: (o["signature"], o["label"]))}
+
+    @staticmethod
+    def _read(path: Path) -> dict | None:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if data.get("ores") else None
+        except (OSError, ValueError):
+            return None
+
+    def _refresh(self) -> None:
+        try:
+            table = self.build()
+            if len(table["ores"]) >= 10:  # a half-failed run must not replace a good table
+                CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+                (CONFIG_DIR / self.FILE).write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
+                with self._lock:
+                    self._table = table
+        except Exception as err:  # wiki offline: keep what we have, try again next start
+            print(f"[bridge] Signaturtabelle nicht aktualisiert: {err}")
+        finally:
+            self._building = False
+
+    def get(self) -> dict:
+        with self._lock:
+            if self._table is None:
+                self._table = self._read(CONFIG_DIR / self.FILE) or self._read(WEB_DIR / self.FILE) or {"ores": []}
+            table = self._table
+            stale = time.time() - (table.get("built") or 0) > self.MAX_AGE
+            if stale and not self._building:
+                self._building = True
+                threading.Thread(target=self._refresh, daemon=True).start()
+        return table
+
+
+SIGNATURES = SignatureTable()
+
+WIKI_VEHICLES = "https://api.star-citizen.wiki/api/vehicles"
+SCTOOLS_API = "https://starcitizen.tools/api.php"
+
+
+class VehicleImage:
+    """Finds a picture of the current vehicle on the community wiki starcitizen.tools.
+
+    The Star Citizen Wiki API turns the game's class name (RSI_Zeus_CL) into the wiki page name
+    (Zeus Mk II CL); the page's lead image comes from the MediaWiki "pageimages" API. Only the URL
+    is returned - the browser loads the picture from the wiki, nothing is stored or bundled.
+    """
+
+    def __init__(self) -> None:
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _page_image(title: str) -> dict | None:
+        query = urllib.parse.urlencode({"action": "query", "titles": title, "prop": "pageimages",
+                                        "pithumbsize": 640, "redirects": 1, "format": "json"})
+        data = MissionLookup._get(f"{SCTOOLS_API}?{query}") or {}
+        for page in (data.get("query", {}).get("pages") or {}).values():
+            if page.get("thumbnail", {}).get("source"):
+                return {"found": True, "image": page["thumbnail"]["source"], "title": page.get("title"),
+                        "page": "https://starcitizen.tools/" + urllib.parse.quote(page["title"].replace(" ", "_"))}
+        return None
+
+    def lookup(self, class_name: str, name: str) -> dict:
+        key = class_name or name
+        if not key:
+            return {"found": False}
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        titles: list[str] = []
+        try:
+            if re.fullmatch(r"[A-Za-z0-9_]{2,80}", class_name or ""):
+                data = MissionLookup._get(f"{WIKI_VEHICLES}/{class_name}") or {}
+                if data.get("data", {}).get("name"):
+                    titles.append(data["data"]["name"])
+            if name:
+                titles += [name, name.split(" ", 1)[-1]]  # "RSI Zeus Mk II CL" -> "Zeus Mk II CL"
+            result = {"found": False}
+            for title in dict.fromkeys(t.strip() for t in titles if t.strip()):
+                hit = self._page_image(title)
+                if hit:
+                    result = hit
+                    break
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err)}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+VEHICLE_IMAGES = VehicleImage()
+
+
+class FactionImage:
+    """Logo of the jurisdiction (faction) the player is in, from starcitizen.tools.
+
+    The wiki pages of the big jurisdictions don't all have their logo as lead image, so the known
+    ones map to a logo file; any other name falls back to the lead image of its wiki page.
+    Only the URL is returned - the browser loads the picture from the wiki.
+    """
+
+    LOGOS = {  # lower-case jurisdiction name (as the HUD shows it) -> (wiki page, logo file)
+        "crusader industries": ("Crusader Industries", "Sc-logo-crusader.svg"),
+        "crusader": ("Crusader Industries", "Sc-logo-crusader.svg"),
+        "hurston dynamics": ("Hurston Dynamics", "Hurston_Dynamics_-_JP0905.svg"),
+        "hurston": ("Hurston Dynamics", "Hurston_Dynamics_-_JP0905.svg"),
+        "arccorp": ("ArcCorp (company)", "ArcCorp.svg"),
+        "microtech": ("MicroTech", "Microtech.svg"),
+        "united empire of earth": ("United Empire of Earth", "UEE-logo.svg"),
+        "uee": ("United Empire of Earth", "UEE-logo.svg"),
+        "people's alliance": ("People's Alliance", "Peoples-alliance-badge.png"),
+        "peoples alliance": ("People's Alliance", "Peoples-alliance-badge.png"),
+    }
+
+    def __init__(self) -> None:
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _file_url(file: str) -> str | None:
+        query = urllib.parse.urlencode({"action": "query", "titles": f"File:{file}", "prop": "imageinfo",
+                                        "iiprop": "url", "iiurlwidth": 160, "format": "json"})
+        data = MissionLookup._get(f"{SCTOOLS_API}?{query}") or {}
+        for page in (data.get("query", {}).get("pages") or {}).values():
+            info = (page.get("imageinfo") or [{}])[0]
+            return info.get("thumburl") or info.get("url")
+        return None
+
+    @staticmethod
+    def _page_url(title: str) -> str:
+        return "https://starcitizen.tools/" + urllib.parse.quote(title.replace(" ", "_"))
+
+    def lookup(self, name: str) -> dict:
+        name = (name or "").strip()
+        key = name.lower().replace("\u2019", "'")
+        if not key:
+            return {"found": False}
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        try:
+            result = {"found": False}
+            if key in self.LOGOS:
+                page, file = self.LOGOS[key]
+                url = self._file_url(file)
+                if url:
+                    result = {"found": True, "image": url, "title": page, "page": self._page_url(page), "logo": True}
+            if not result["found"]:
+                hit = VehicleImage._page_image(name)
+                if hit:
+                    result = {**hit, "logo": False}
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err)}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+FACTION_IMAGES = FactionImage()
+
+
+COMPONENT_TYPES = ("PowerPlant", "Shield", "Cooler")
+
+
+def component_summary(item: dict) -> dict:
+    """Name, grade and power figure of a ship component: segments made (power plant) or drawn."""
+    power = None
+    for state in (item.get("resource_network") or {}).get("states") or []:
+        if state.get("name") != "Online":
+            continue
+        for delta in state.get("deltas") or []:
+            if delta.get("resource") == "Power" and delta.get("type") in ("Generation", "Conversion", "Consumption"):
+                power = delta.get("rate")
+        break
+    if power is None and item.get("power_plant"):
+        power = item["power_plant"].get("power_segment_generation")
+    return {"class_name": item.get("class_name"), "name": item.get("name"), "grade": item.get("grade"),
+            "class": item.get("class"), "maker": (item.get("manufacturer") or {}).get("code"), "power": power}
+
+
+class ComponentCatalog:
+    """All power plants / shield generators / coolers of one size, from the Star Citizen Wiki API."""
+
+    def __init__(self) -> None:
+        self._cache: dict[tuple, dict] = {}
+        self._lock = threading.Lock()
+
+    def lookup(self, kind: str, size: int) -> dict:
+        if kind not in COMPONENT_TYPES or not 0 <= size <= 12:
+            return {"ok": False, "items": []}
+        key = (kind, size)
+        with self._lock:
+            if key in self._cache:
+                return self._cache[key]
+        query = urllib.parse.urlencode({"filter[type]": kind, "filter[size]": size, "page[size]": 200})
+        try:
+            data = MissionLookup._get(f"https://api.star-citizen.wiki/api/items?{query}") or {}
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"ok": False, "error": str(err), "items": []}
+        items = [component_summary(it) for it in data.get("data") or []]
+        items = [it for it in items if it["class_name"] and it["power"] is not None]
+        items.sort(key=lambda it: (-(it["power"] or 0), it["name"] or ""))
+        result = {"ok": True, "items": items}
+        with self._lock:
+            self._cache[key] = result
+        return result
+
+
+COMPONENTS = ComponentCatalog()
+
+
+class ItemNames:
+    """Display name of an item from its class name (some weapons arrive as "KLWE_LaserRepeater_S1_<id>")."""
+
+    def __init__(self) -> None:
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    def lookup(self, class_name: str) -> dict:
+        class_name = re.sub(r"_\d{6,}$", "", class_name or "")  # drop the entity id
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,80}", class_name):
+            return {"found": False}
+        with self._lock:
+            if class_name in self._cache:
+                return self._cache[class_name]
+        query = urllib.parse.urlencode({"filter[class_name]": class_name, "page[size]": 50})
+        try:
+            data = MissionLookup._get(f"https://api.star-citizen.wiki/api/items?{query}") or {}
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err)}
+        hit = next((it for it in data.get("data") or [] if (it.get("class_name") or "").lower() == class_name.lower()), None)
+        result = {"found": True, "name": hit["name"]} if hit and hit.get("name") else {"found": False}
+        with self._lock:
+            self._cache[class_name] = result
+        return result
+
+
+ITEM_NAMES = ItemNames()
+
+
+class VehiclePower:
+    """Power budget of a vehicle's stock loadout, from the Star Citizen Wiki API.
+
+    The telemetry only says which system groups are on; how many power segments the power plant
+    makes and what each system draws at full load is static ship data, which the wiki mines from
+    the game files. It describes the stock loadout, not upgraded components.
+    """
+
+    def __init__(self) -> None:
+        self._cache: dict[str, dict] = {}
+        self._lock = threading.Lock()
+
+    def lookup(self, class_name: str) -> dict:
+        if not re.fullmatch(r"[A-Za-z0-9_]{2,80}", class_name or ""):
+            return {"found": False}
+        with self._lock:
+            if class_name in self._cache:
+                return self._cache[class_name]
+        try:
+            data = (MissionLookup._get(f"{WIKI_VEHICLES}/{class_name}") or {}).get("data") or {}
+        except (OSError, ValueError) as err:  # offline: don't cache
+            return {"found": False, "error": str(err)}
+        power, cooling = data.get("power") or {}, data.get("cooling") or {}
+        result = {"found": False}
+        if power.get("generation_segments"):
+            result = {
+                "found": True,
+                "name": data.get("name"),
+                "role": data.get("role"),  # e.g. "Light Mining" - the dashboard shows mining tools for miners
+                "version": (data.get("version") or "").split("-")[0],
+                "generation": power["generation_segments"],
+                "used_shields": power.get("used_segments_shields"),
+                "used_quantum": power.get("used_segments_quantum"),
+                "groups": power.get("used_segments_grouped") or {},
+                "cooling_generation": cooling.get("generation_segments"),
+                "page": data.get("web_url"),
+                "slots": [
+                    {"port": p.get("name"), "kind": p["equipped_item"]["type"],
+                     "size": p["equipped_item"].get("size"), "stock": component_summary(p["equipped_item"])}
+                    for p in data.get("ports") or []
+                    if (p.get("equipped_item") or {}).get("type") in COMPONENT_TYPES
+                ],
+            }
+        with self._lock:
+            self._cache[class_name] = result
+        return result
+
+
+VEHICLE_POWER = VehiclePower()
+
+
+# Actions the dashboard may trigger. Everything else (self destruct, eject, emotes ...) is refused,
+# so a page in the browser can never fire more than these buttons.
+ALLOWED_ACTIONS = {
+    "v_power_set_on", "v_power_set_off", "v_power_toggle",
+    "v_power_set_thrusters_on", "v_power_set_thrusters_off",
+    "v_power_set_shields_on", "v_power_set_shields_off",
+    "v_power_set_weapons_on", "v_power_set_weapons_off",
+    "v_flightready", "v_lights_on", "v_lights_off",
+    "v_deploy_landing_system", "v_retract_landing_system",
+    "v_open_all_doors", "v_close_all_doors", "v_lock_all_doors", "v_unlock_all_doors",
+    "v_vtol_on", "v_vtol_off",
+    "v_atc_request", "v_toggle_qdrive_engagement", "v_invoke_ping",
+    # mining view
+    "v_set_flight_mode", "v_set_scan_mode", "v_set_mining_mode",
+    "v_scanning_trigger_scan", "v_inc_scan_focus_level", "v_dec_scan_focus_level",
+    "v_toggle_mining_laser_type", "v_mining_use_consumable1", "v_mining_use_consumable2", "v_mining_use_consumable3",
+    "v_jettison_volatile_cargo",
+}
+ACTION_STATUS = {
+    "TRIGGER_GAME_ACTION_STATUS_OK": "ausgeführt",
+    "TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION": "Aktion unbekannt",
+    "TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE": "im Moment nicht verfügbar – Spielfenster aktiv und im Pilotensitz?",
+    "TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED": "zu schnell – kurz warten",
+    "TRIGGER_GAME_ACTION_STATUS_FAILED": "fehlgeschlagen",
+    "TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED": "Halten nicht erlaubt",
+    "TRIGGER_GAME_ACTION_STATUS_FILTERED": "vom Spiel blockiert (Spielfenster nicht aktiv, Menü, Cutscene …)",
+}
+# The game only takes actions while its window has the keyboard focus; a click in the
+# browser takes the focus away. These statuses are worth one retry after refocusing.
+FOCUS_STATUSES = {"TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE", "TRIGGER_GAME_ACTION_STATUS_FILTERED"}
+
+
+def game_window() -> int:
+    """The Star Citizen game window (Windows only), 0 if there is none."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+    user32 = ctypes.windll.user32
+    # The game window has the class CryENGINE and the title "Star Citizen " - other tools
+    # (launcher helpers) own hidden windows titled "Star Citizen" that may hang.
+    hwnd = user32.FindWindowW("CryENGINE", None)
+    title = ctypes.create_unicode_buffer(64)
+    if hwnd:
+        user32.InternalGetWindowText(hwnd, title, 64)
+    if (not hwnd or not title.value.startswith("Star Citizen")
+            or not user32.IsWindowVisible(hwnd) or user32.IsHungAppWindow(hwnd)):
+        return 0
+    return hwnd
+
+
+def focus_game_window() -> bool | None:
+    """Bring the Star Citizen window to the front (Windows only).
+    True: it got focus now, False: it already had focus, None: not possible."""
+    hwnd = game_window()
+    if not hwnd:
+        return None
+    import ctypes
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    fg = user32.GetForegroundWindow()
+    if fg == hwnd:
+        return False
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    # Windows only lets the foreground thread hand out focus: borrow its input queue.
+    fg_thread = user32.GetWindowThreadProcessId(fg, None)
+    me = kernel32.GetCurrentThreadId()
+    attached = bool(fg_thread and fg_thread != me and user32.AttachThreadInput(me, fg_thread, True))
+    try:
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(me, fg_thread, False)
+    return user32.GetForegroundWindow() == hwnd
+
+
+class ActionClient:
+    """Triggers game actions (TriggerGameAction) - needs "Game Telemetry Actions" on in the game."""
+
+    def __init__(self, target: str, secret: "Secret", focus: bool = True) -> None:
+        self.target, self.secret = target, secret
+        # Refocusing only makes sense when the game runs on this machine.
+        self.focus = focus and target.split(":")[0] in ("127.0.0.1", "localhost", "[::1]")
+        self._channel = grpc.insecure_channel(target)
+        self._stub = api_pb2_grpc.GameTelemetryServiceStub(self._channel)
+        self._available: tuple[float, set[str]] | None = None
+
+    def _md(self):
+        return (("authorization", f"Bearer {self.secret.value or ''}"),)
+
+    def available(self) -> dict:
+        """The allowed actions the game offers right now (cached for a minute)."""
+        if self._available and time.time() - self._available[0] < 60:
+            return {"ok": True, "actions": sorted(self._available[1])}
+        try:
+            resp = self._stub.ListTriggerableActions(api_pb2.ListTriggerableActionsRequest(),
+                                                     metadata=self._md(), timeout=5)
+        except grpc.RpcError as err:
+            return {"ok": False, "message": err.details() or err.code().name}
+        names = {a.action_name for a in resp.actions} & ALLOWED_ACTIONS
+        self._available = (time.time(), names)
+        return {"ok": True, "actions": sorted(names)}
+
+    def _send(self, name: str):
+        return self._stub.TriggerGameAction(api_pb2.TriggerGameActionRequest(action_name=name),
+                                            metadata=self._md(), timeout=5)
+
+    def trigger(self, name: str) -> dict:
+        if name not in ALLOWED_ACTIONS:
+            return {"ok": False, "status": "NOT_ALLOWED", "message": "Diese Aktion ist im Dashboard nicht freigegeben."}
+        try:
+            focused = focus_game_window() if self.focus else None
+            if focused:
+                time.sleep(0.25)  # let the game activate its action maps
+            resp = self._send(name)
+            if self.focus and focused is not None and \
+                    api_pb2.TriggerGameActionStatus.Name(resp.status) in FOCUS_STATUSES:
+                if focus_game_window() is not None:
+                    time.sleep(0.35)
+                    resp = self._send(name)
+        except grpc.RpcError as err:
+            code = err.code()
+            hint = {
+                grpc.StatusCode.UNAVAILABLE: "Spiel nicht erreichbar.",
+                grpc.StatusCode.UNAUTHENTICATED: "Passphrase falsch.",
+                grpc.StatusCode.PERMISSION_DENIED: "Im Spiel „Game Telemetry Actions“ einschalten.",
+                grpc.StatusCode.FAILED_PRECONDITION: "Im Spiel „Game Telemetry Actions“ einschalten.",
+            }.get(code, f"{code.name}: {err.details()}")
+            return {"ok": False, "status": code.name, "message": hint}
+        status = api_pb2.TriggerGameActionStatus.Name(resp.status)
+        text = ACTION_STATUS.get(status, status)
+        if resp.message and status != "TRIGGER_GAME_ACTION_STATUS_OK":
+            text += f" ({resp.message})"
+        return {"ok": status == "TRIGGER_GAME_ACTION_STATUS_OK", "status": status.replace("TRIGGER_GAME_ACTION_STATUS_", ""),
+                "message": text}
+
+
+def frame_to_dict(frame: api_pb2.TelemetryStreamResponse) -> dict:
+    return MessageToDict(
+        frame,
+        preserving_proto_field_name=True,
+        always_print_fields_with_no_presence=True,
+        unquote_int64_if_possible=True,
+    )
+
+
+# Status codes the API documents, mapped to a German hint for the dashboard.
+STATUS_HINTS = {
+    grpc.StatusCode.UNAUTHENTICATED: (
+        "auth",
+        "Passphrase fehlt oder ist falsch (Options → Comms → Game Telemetry).",
+    ),
+    grpc.StatusCode.RESOURCE_EXHAUSTED: (
+        "auth",
+        "Zu viele falsche Passphrasen – kurze Sperre.",
+    ),
+    grpc.StatusCode.UNAVAILABLE: (
+        "waiting",
+        "Spiel nicht erreichbar – läuft Star Citizen und ist Game Telemetry an?",
+    ),
+}
+
+
+def stream_loop(hub: Hub, target: str, secret: Secret) -> None:
+    backoff = 1.0
+    failed = False
+    while True:
+        if not secret.value:
+            hub.publish_status("nopass", "Passphrase eingeben, um zu verbinden.")
+            secret.changed.wait()
+            secret.changed.clear()
+            failed = False
+            continue
+        metadata = (("authorization", f"Bearer {secret.value}"),)
+        if not failed:  # on retries keep showing the last error instead of flickering
+            hub.publish_status("connecting", f"Verbinde mit {target} …")
+        failed = True
+        try:
+            with grpc.insecure_channel(target) as channel:
+                stub = api_pb2_grpc.GameTelemetryServiceStub(channel)
+                stream = stub.TelemetryStream(
+                    api_pb2.TelemetryStreamRequest(), metadata=metadata
+                )
+                first = True
+                contract = ContractLatch()  # a new connection gets the details sent again
+                for frame in stream:
+                    if first:
+                        hub.publish_status("connected", target)
+                        backoff = 1.0
+                        first = False
+                        failed = False
+                    data = frame_to_dict(frame)
+                    contract.apply(data)
+                    hub.publish_frame(data)
+            hub.publish_status("waiting", "Stream wurde vom Spiel beendet.")
+        except grpc.RpcError as err:
+            code = err.code()
+            state, hint = STATUS_HINTS.get(code, ("error", f"{code.name}: {err.details()}"))
+            hub.publish_status(state, hint)
+            print(f"[bridge] {code.name}: {err.details()}", file=sys.stderr)
+        # wait before retrying - but retry at once when a new passphrase arrives
+        if secret.changed.wait(backoff):
+            secret.changed.clear()
+            failed, backoff = False, 1.0
+        else:
+            backoff = min(backoff * 2, 5.0)
+
+
+
+class GameLog:
+    """Contracts of the current game session, read from the game's Game.log.
+
+    The telemetry only sends the tracked contract. The game writes every contract the player
+    accepts into Game.log: the HUD notifications ("Contract Accepted: <title>", "New Objective:
+    <text>", ...) carry the MissionId and ObjectiveId, <EndMission> says how it ended and the
+    objective marker line names the contract definition (for the wiki lookup). Notification texts
+    are in the game's language; their kind is recognised by the English or German prefix, the rest
+    of the parsing only uses the ids. Only this file is read, nothing is written or sent.
+    """
+
+    ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    NIL = "00000000-0000-0000-0000-000000000000"
+    STAMP = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)[^>]*>\s?")
+    NOTIF = re.compile(r'Added notification "(.*?)" \[\d+\] to queue\..*?MissionId: \[(' + ID + r')\], ObjectiveId: \[([^\]]*)\]', re.S)
+    MARKER = re.compile(r"Creating objective marker: missionId \[(" + ID + r")\], generator name \[([^\]]*)\], "
+                        r"contract \[([^\]]*)\], contractDefinitionId\[(" + ID + r")\]")
+    END = re.compile(r"<EndMission> .*?MissionId\[(" + ID + r")\].*?CompletionType\[([A-Za-z]+)\]")
+    ENDED = re.compile(r"<MissionEnded> .*?mission_id (" + ID + r") - mission_state MISSION_STATE_([A-Z_]+)")
+    UPSERT = re.compile(r"<ObjectiveUpserted> .*?mission_id (" + ID + r") - objective_id ([0-9a-f-]+) - state "
+                        r"MISSION_OBJECTIVE_STATE_([A-Z_]+)")
+    TAG = re.compile(r"<EM\d>(.*?)</EM\d>")
+    # notification kinds by their prefix (English and German game text)
+    ACCEPT = ("contract accepted", "auftrag angenommen")
+    DONE = ("contract complete", "auftrag abgeschlossen")
+    FAILED = ("contract failed", "auftrag fehlgeschlagen")
+    OBJ_NEW = ("new objective", "neuer auftrag", "neues ziel")
+    OBJ_DONE = ("objective complete", "abgeschlossen", "ziel abgeschlossen")
+    OBJ_GONE = ("objective withdrawn", "ziel zurückgezogen", "ziel entfernt")
+    OBJ_FAILED = ("objective failed", "ziel fehlgeschlagen")
+
+    def __init__(self, path: str | None = None) -> None:
+        self._fixed = Path(path) if path else None
+        self.path: Path | None = None
+        self._lock = threading.Lock()
+        self._reset()
+
+    def _reset(self) -> None:
+        self.missions: dict[str, dict] = {}
+        self.session_start: str | None = None
+        self._pending = ""  # a notification whose text runs over several lines
+
+    @staticmethod
+    def candidates() -> list[Path]:
+        roots = []
+        for drive in "CDEFGHIJ":
+            for base in (r"Program Files\Roberts Space Industries", "Roberts Space Industries", "Games\\Roberts Space Industries",
+                         "Program Files (x86)\\Roberts Space Industries", "", "Games"):
+                for build in ("LIVE", "PTU", "EPTU", "TECH-PREVIEW", "HOTFIX"):
+                    roots.append(Path(f"{drive}:\\") / base / "StarCitizen" / build / "Game.log")
+        return [p for p in roots if p.is_file()]
+
+    def _find(self) -> Path | None:
+        if self._fixed:
+            return self._fixed if self._fixed.is_file() else None
+        found = self.candidates()
+        return max(found, key=lambda p: p.stat().st_mtime) if found else None
+
+    # ------------------------------------------------------------- parsing
+    @classmethod
+    def _split(cls, text: str) -> tuple[str, str, list[str]]:
+        """'Contract Accepted:  Protect Vital Asset <EM4>[BP]</EM4> <EM4>200 XP</EM4>: ' -> prefix, title, tags"""
+        head, _, rest = text.partition(":")
+        tags = [t.strip() for t in cls.TAG.findall(rest) if t.strip()]
+        rest = cls.TAG.sub("", rest).strip()
+        rest = re.sub(r"\s*:\s*$", "", rest).strip()
+        return head.strip().lower(), re.sub(r"\s+", " ", rest), tags
+
+    def _mission(self, mid: str, ts: str) -> dict:
+        m = self.missions.get(mid)
+        if m is None:
+            m = self.missions[mid] = {"id": mid, "title": "", "tags": [], "contract": "", "definition_id": "",
+                                      "accepted": ts, "objectives": {}, "state": "active", "ended": None}
+        return m
+
+    def _line(self, line: str) -> None:
+        stamp = self.STAMP.match(line)
+        ts = stamp.group(1) if stamp else ""
+        body = line[stamp.end():] if stamp else line
+        if self.session_start is None and ts:
+            self.session_start = ts
+        if self._pending:
+            self._pending += "\n" + body
+            if "] to queue." in body or len(self._pending) > 4000:
+                text, self._pending = self._pending, ""
+                self._notification(text, ts)
+            return
+        if "Added notification" in body:
+            if "] to queue." in body:
+                self._notification(body, ts)
+            else:
+                self._pending = body
+            return
+        if "<" not in body:
+            return
+        if m := self.MARKER.search(body):
+            mid, _gen, contract, defid = m.groups()
+            mis = self._mission(mid, ts)
+            mis["contract"], mis["definition_id"] = contract, defid
+        elif m := self.END.search(body):
+            mis = self.missions.get(m.group(1))
+            if mis:
+                kind = m.group(2).lower()
+                mis["state"] = {"complete": "completed", "abandon": "abandoned", "fail": "failed"}.get(kind, kind)
+                mis["ended"] = ts
+        elif m := self.ENDED.search(body):
+            mis = self.missions.get(m.group(1))
+            if mis and mis["state"] == "active":
+                mis["state"] = {"COMPLETED": "completed", "FAILED": "failed", "ABANDONED": "abandoned"}.get(m.group(2), m.group(2).lower())
+                mis["ended"] = ts
+        elif m := self.UPSERT.search(body):
+            mis = self.missions.get(m.group(1))
+            obj = mis and mis["objectives"].get(m.group(2))
+            if obj:
+                obj["state"] = {"INPROGRESS": "active", "COMPLETED": "done", "FAILED": "failed",
+                                "WITHDRAWN": "withdrawn"}.get(m.group(3), obj["state"])
+
+    def _notification(self, text: str, ts: str) -> None:
+        m = self.NOTIF.search(text)
+        if not m or m.group(2) == self.NIL:
+            return
+        prefix, rest, tags = self._split(m.group(1))
+        mid, oid = m.group(2), m.group(3).strip()
+        if not oid:
+            if prefix.startswith(self.ACCEPT):
+                mis = self._mission(mid, ts)
+                mis["title"], mis["tags"], mis["accepted"] = rest or mis["title"], tags or mis["tags"], ts
+                mis["state"], mis["ended"] = "active", None
+            elif mid in self.missions:
+                mis = self.missions[mid]
+                if prefix.startswith(self.DONE):
+                    mis["state"], mis["ended"] = "completed", ts
+                elif prefix.startswith(self.FAILED):
+                    mis["state"], mis["ended"] = "failed", ts
+                if not mis["title"] and rest:
+                    mis["title"] = rest
+            return
+        if mid not in self.missions:
+            return  # objective of a contract accepted before this log began
+        objs = self.missions[mid]["objectives"]
+        state = ("done" if prefix.startswith(self.OBJ_DONE) else "withdrawn" if prefix.startswith(self.OBJ_GONE)
+                 else "failed" if prefix.startswith(self.OBJ_FAILED) else "active")
+        obj = objs.get(oid)
+        if obj is None:
+            obj = objs[oid] = {"text": rest, "state": state, "since": ts}
+        else:
+            obj["state"] = state
+            if rest:
+                obj["text"] = rest
+
+    # ------------------------------------------------------------- tailing
+    def run(self) -> None:
+        pos, ident = 0, None
+        while True:
+            try:
+                path = self.path if self.path and self.path.is_file() else self._find()
+                if path is None:
+                    with self._lock:
+                        self.path = None
+                        self._reset()
+                    time.sleep(15)
+                    continue
+                st = path.stat()
+                # a new game start writes a new file (the old one goes to logbackups)
+                if path != self.path or (ident and st.st_ctime != ident) or st.st_size < pos:
+                    with self._lock:
+                        self.path, ident, pos = path, st.st_ctime, 0
+                        self._reset()
+                if st.st_size > pos:
+                    with open(path, "rb") as fh:
+                        fh.seek(pos)
+                        data = fh.read(8 * 1024 * 1024)
+                    cut = data.rfind(b"\n") + 1  # only whole lines; the rest comes next round
+                    if cut:
+                        pos += cut
+                        with self._lock:
+                            for line in data[:cut].decode("utf-8", "replace").splitlines():
+                                self._line(line)
+                        continue
+                time.sleep(1.0)
+            except OSError:
+                time.sleep(5)
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            out = []
+            for m in self.missions.values():
+                if not m["title"] and not m["objectives"]:
+                    continue
+                objs: list[dict] = []
+                for o in m["objectives"].values():
+                    if o["state"] == "withdrawn" or not o["text"]:
+                        continue
+                    state = "done" if m["state"] == "completed" and o["state"] == "active" else o["state"]
+                    same = next((x for x in objs if x["text"] == o["text"]), None)  # e.g. 4x "Collect Shipment"
+                    if same:
+                        same["count"] += 1
+                        same["done"] += state == "done"
+                        same["state"] = "done" if same["done"] == same["count"] else "active"
+                    else:
+                        objs.append({"text": o["text"], "state": state, "count": 1, "done": int(state == "done")})
+                out.append({**{k: m[k] for k in ("id", "title", "tags", "contract", "definition_id", "accepted", "state", "ended")},
+                            "objectives": objs})
+            active = [m for m in out if m["state"] == "active"]
+            ended = sorted((m for m in out if m["state"] != "active"), key=lambda m: m["ended"] or "", reverse=True)
+            active.sort(key=lambda m: m["accepted"], reverse=True)
+            return {"found": self.path is not None, "build": self.path.parent.name if self.path else None,
+                    "session_start": self.session_start, "contracts": active + ended[:10]}
+
+
+GAME_LOG = GameLog()
+
+
+class ScanReader:
+    """Reads the RS number of a mining scan off the screen with Windows' own text recognition.
+
+    Off until the dashboard switches it on (and only while a dashboard page keeps saying so, every
+    few seconds). It only looks while Star Citizen is the window in front and the player sits in a
+    vehicle. The picture is read in memory and dropped: nothing is saved, nothing leaves the PC.
+    The number sits near the crosshair, so the middle of the game window is read often, the whole
+    window now and then, and once found the spot around it. White HUD text is kept, the orange and
+    blue HUD drops out. A number counts when it fits the signature table and reads the same twice.
+    """
+
+    NUM = re.compile(r"(?<![\d.,])(\d{1,3})[.,] ?(\d{3})(?![\d.,])")
+
+    def __init__(self) -> None:
+        self.on_until = 0.0          # switched on by the page, renewed by its heartbeat
+        self.seat = False
+        self.why = "aus"
+        self.last: dict | None = None
+        self.rock: dict | None = None  # the SCAN RESULTS panel, read the same twice running
+        self.rock_why = ""             # why the last look at the panel gave nothing
+        self._engine = None
+        self._error = None
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------ setup
+    def available(self) -> bool:
+        if self._engine is not None:
+            return True
+        if self._error or sys.platform != "win32":
+            return False
+        try:
+            from winrt.windows.media.ocr import OcrEngine  # noqa: F401
+            self._engine = OcrEngine.try_create_from_user_profile_languages()
+            if self._engine is None:
+                for lang in OcrEngine.available_recognizer_languages:
+                    self._engine = OcrEngine.try_create_from_language(lang)
+                    if self._engine:
+                        break
+            if self._engine is None:
+                self._error = "keine Texterkennungs-Sprache in Windows installiert"
+        except Exception as err:  # winrt missing or Windows too old
+            self._error = f"Windows-Texterkennung nicht verfügbar ({err.__class__.__name__})"
+        return self._engine is not None
+
+    def set(self, on: bool, seat: bool) -> dict:
+        with self._lock:
+            self.on_until = time.time() + 12 if on else 0
+            self.seat = seat
+            if on and self.available() and not (self._thread and self._thread.is_alive()):
+                self._thread = threading.Thread(target=self._run, daemon=True)
+                self._thread.start()
+        return self.status()
+
+    def status(self) -> dict:
+        return {"available": self.available(), "error": self._error, "on": time.time() < self.on_until,
+                "why": self.why, "last": self.last, "rock": self.rock, "rock_why": self.rock_why}
+
+    # ------------------------------------------------------------ reading
+    @staticmethod
+    def _client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+        import ctypes
+        from ctypes import wintypes
+        rc, pt = wintypes.RECT(), wintypes.POINT(0, 0)
+        if not ctypes.windll.user32.GetClientRect(hwnd, ctypes.byref(rc)) or not ctypes.windll.user32.ClientToScreen(hwnd, ctypes.byref(pt)):
+            return None
+        if rc.right < 200 or rc.bottom < 200:
+            return None
+        return pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom
+
+    def _words(self, img, win_h: int, keep: str = "white", scale: float | None = None, soft: bool = False) -> list[list[dict]]:
+        """The text in the picture: lines of words, each {t, x, y, w, h} in the picture's pixels.
+
+        keep "white": only white text survives (the orange and blue HUD drops out).
+        keep "bright": any bright text, whatever its colour (orange labels, red or green numbers too)."""
+        import asyncio
+        from PIL import Image, ImageChops, ImageOps
+        from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat
+        from winrt.windows.storage.streams import DataWriter
+        r, g, b = img.convert("RGB").split()
+        if keep == "white":
+            lo, cut = ImageChops.darker(ImageChops.darker(r, g), b), 125  # white stays bright, orange/blue get dark
+        else:
+            lo, cut = ImageChops.lighter(ImageChops.lighter(r, g), b), 140
+        scale = scale or max(1.0, min(2.5, 2880 / max(1, win_h)))
+        w, h = int(lo.width * scale), int(lo.height * scale)
+        top = 9000  # Windows OCR takes at most 10000 px a side
+        if max(w, h) > top:
+            k = top / max(w, h)
+            w, h, scale = int(w * k), int(h * k), scale * k
+        if soft:  # kept grey, only turned dark on light: small lone numbers often read better so
+            lo = ImageOps.invert(lo.resize((w, h), Image.LANCZOS))
+        else:
+            lo = lo.resize((w, h), Image.BILINEAR).point(lambda v: 0 if v > cut else 255)  # black text on white
+        writer = DataWriter()
+        writer.write_bytes(lo.tobytes())
+        bmp = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.GRAY8, w, h)
+        result = asyncio.run(self._engine.recognize_async(bmp))
+        out = []
+        for line in result.lines:
+            out.append([{"t": wd.text, "x": wd.bounding_rect.x / scale, "y": wd.bounding_rect.y / scale,
+                         "w": wd.bounding_rect.width / scale, "h": wd.bounding_rect.height / scale} for wd in line.words])
+        return out
+
+    def _ocr(self, img, win_h: int) -> list[tuple[int, tuple[float, float, float, float]]]:
+        """Numbers like 7,770 in the picture, with their box (in the picture's pixels)."""
+        hits = []
+        for words in self._words(img, win_h, "white"):
+            # the OCR sometimes splits "7,770" into "7 ,770": glue the separator back on
+            text = re.sub(r"(\d)\s*([.,])\s*(?=\d{3})", r"\1\2", " ".join(w["t"] for w in words))
+            digits = [w for w in words if any(ch.isdigit() for ch in w["t"])]
+            if not digits:
+                continue
+            x0 = min(w["x"] for w in digits); y0 = min(w["y"] for w in digits)
+            x1 = max(w["x"] + w["w"] for w in digits); y1 = max(w["y"] + w["h"] for w in digits)
+            for m in self.NUM.finditer(text):
+                hits.append((int(m.group(1) + m.group(2)), (x0, y0, x1 - x0, y1 - y0)))
+        return hits
+
+    @staticmethod
+    def _grab(win: tuple[int, int, int, int], box: tuple[float, float, float, float]):
+        from PIL import ImageGrab
+        x0, y0, x1, y1 = win
+        W, H = x1 - x0, y1 - y0
+        bx = (int(x0 + W * box[0]), int(y0 + H * box[1]), int(x0 + W * box[2]), int(y0 + H * box[3]))
+        return ImageGrab.grab(bbox=bx, all_screens=True), (bx[0] - x0, bx[1] - y0), (W, H)
+
+    def _look(self, win: tuple[int, int, int, int], box: tuple[float, float, float, float],
+              skip: tuple[float, float, float, float] | None = None) -> tuple[int, tuple] | None:
+        """Read one part of the window (box in fractions of the window). Returns value and its spot.
+        skip: a part of the window (fractions) whose numbers don't count - the SCAN RESULTS panel."""
+        img, (ox, oy), (W, H) = self._grab(win, box)
+        best = None
+        for value, (x, y, w, h) in self._ocr(img, H):
+            if value < 1000 or not self._fits(value):
+                continue
+            cx, cy = (ox + x + w / 2) / W, (oy + y + h / 2) / H  # middle of the number, in the window
+            if skip and skip[0] <= cx <= skip[2] and skip[1] <= cy <= skip[3]:
+                continue
+            dist = (cx - .5) ** 2 + (cy - .4) ** 2  # the one nearest the crosshair
+            if best is None or dist < best[2]:
+                best = (value, (cx, cy), dist)
+        del img
+        return (best[0], best[1]) if best else None
+
+    # ------------------------------------------------------------ the SCAN RESULTS panel
+    # Its rows are found by their labels (orange), in English or German; each number sits right of its
+    # label on the same row (white, or red/green when the laser in use already changes it).
+    LABELS = {"mass": ("MASS", "MASSE"), "res": ("RESISTANCE", "WIDERSTAND"),
+              "inst": ("INSTABILITY", "INSTABILITAT", "INSTABILITAET")}
+    TITLES = ("SCANRESULTS", "SCANERGEBNISSE", "SCANERGEBNIS", "SCANRESULT")
+    COMPS = ("COMPOSITION", "ZUSAMMENSETZUNG")
+
+    @staticmethod
+    def _tidy(text: str) -> str:
+        """Undo the OCR's usual slips: "7 ,770" -> "7,770", "23.450/0" or "45 °/o" -> "23.45%"."""
+        text = re.sub(r"(\d)\s*([.,])\s*(?=\d)", r"\1\2", text)
+        text = re.sub(r"(\d)\s*(?:[0°o]\s*/\s*[0o6]|%[o0])", r"\1%", text)
+        return text
+
+    @staticmethod
+    def _p_mass(text: str) -> int | None:
+        """A mass: a whole number, written 12345 or 12,345 (a lone digit after a point is the pointer beside it)."""
+        for tok in re.findall(r"\d[\d.,]*", text.replace("O", "0")):
+            tok = tok.rstrip(".,")
+            if re.fullmatch(r"\d{1,3}(?:[.,]?\d{3})+|\d{1,7}", tok):  # a separator may get lost
+                v = int(re.sub(r"\D", "", tok))
+                return v if 0 < v < 10_000_000 else None
+            if re.fullmatch(r"\d{1,7}[.,]\d", tok):
+                return int(re.split(r"[.,]", tok)[0]) or None
+        return None
+
+    @staticmethod
+    def _p_res(text: str) -> int | None:
+        """A resistance: 0 to 100 percent."""
+        m = re.search(r"(?<![\d.,])(\d{1,3})\s*%", text) or re.fullmatch(r"\s*(\d{1,3})\s*", text)
+        return int(m.group(1)) if m and int(m.group(1)) <= 100 else None
+
+    @staticmethod
+    def _p_inst(text: str) -> float | None:
+        """An instability: the last plain number on its row (a laser's +10% can stand before it)."""
+        nums = [n for n in re.finditer(r"(?<![\d.,])\d{1,5}(?:[.,]\d{1,3})?(?![\d.,])", text)
+                if not text[n.end():].lstrip().startswith("%")]
+        return float(nums[-1].group(0).replace(",", ".")) if nums else None
+
+    @staticmethod
+    def _letters(s: str) -> str:
+        s = s.upper().replace("Ä", "A").replace("Ö", "O").replace("Ü", "U")
+        return re.sub(r"[^A-Z]", "", s)
+
+    @classmethod
+    def _like(cls, text: str, wanted: tuple[str, ...]) -> bool:
+        import difflib
+        s = cls._letters(text)
+        if len(s) < 4:
+            return False
+        for w in wanted:
+            if s == w or (len(w) >= 8 and difflib.SequenceMatcher(None, s, w).ratio() >= .8):
+                return True
+        return False
+
+    def _rock(self, win: tuple[int, int, int, int], box: tuple[float, float, float, float]) -> tuple[dict, tuple] | None:
+        """Read the SCAN RESULTS panel in one part of the window: the rock, and where the panel is (fractions)."""
+        img, (ox, oy), (W, H) = self._grab(win, box)
+        try:
+            lines = self._words(img, H, "bright")
+            words = [w for line in lines for w in line]
+            for w in words:
+                w["cy"] = w["y"] + w["h"] / 2
+            labels = {}
+            for key, wanted in self.LABELS.items():
+                found = [w for w in words if self._like(re.sub(r"[\d.,:%]+$", "", w["t"]), wanted)]
+                if found:
+                    labels[key] = found
+            if len(labels) < 3:
+                self.rock_why = "kein Scan-Ergebnis-Feld"
+                return None
+            # the three labels: one under the other, lined up on the left, evenly spaced
+            best = None
+            for m in labels["mass"]:
+                for r in labels["res"]:
+                    for i in labels["inst"]:
+                        lh = max(m["h"], r["h"], i["h"])
+                        d1, d2 = r["cy"] - m["cy"], i["cy"] - r["cy"]
+                        if not (lh * .8 < d1 < lh * 6 and lh * .8 < d2 < lh * 6 and abs(d1 - d2) < max(d1, d2) * .5):
+                            continue
+                        if max(m["x"], r["x"], i["x"]) - min(m["x"], r["x"], i["x"]) > lh * 3:
+                            continue
+                        if best is None or d1 + d2 < best[3]:
+                            best = (m, r, i, d1 + d2)
+            if best is None:
+                self.rock_why = "kein Scan-Ergebnis-Feld"
+                return None
+            m, r, i, _ = best
+            lh = max(m["h"], r["h"], i["h"])
+
+            def row(label: dict, parse) -> tuple[object, str, list[dict]]:
+                """The number right of the label on its row: (value or None, text read, its words)."""
+                tail = re.search(r"[\d][\d.,%]*$", label["t"])  # digits the OCR glued onto the label
+                right = [w for w in words if w is not label and abs(w["cy"] - label["cy"]) < lh * .6
+                         and w["x"] > label["x"] + label["w"] * .8 and w["x"] - (label["x"] + label["w"]) < lh * 25]
+                right.sort(key=lambda w: w["x"])
+                text = self._tidy(" ".join(([tail.group(0)] if tail else []) + [w["t"] for w in right]))
+                value = parse(text)
+                if value is not None:
+                    return value, text, right
+                # the OCR missed it among everything else (short lone numbers like "45%" often go):
+                # read that row alone, larger, a few ways, until one gives a proper number
+                x0 = label["x"] + label["w"] + lh * .3
+                y0 = max(0, label["cy"] - lh * 1.6)
+                y1 = min(img.height, label["cy"] + lh * 1.6)
+                strip = img.crop((int(x0), int(y0), int(min(img.width, x0 + lh * 25)), int(y1)))
+                k = 14 / max(1, lh)  # the letters' height sets the scale
+                for scale, soft in ((2 * k, True), (2 * k, False), (3 * k, True), (4 * k, False), (6 * k, False), (4 * k, True), (1.5 * k, True)):
+                    got = [{**w, "x": w["x"] + x0, "y": w["y"] + y0}
+                           for line in self._words(strip, H, "bright", max(1.0, scale), soft) for w in line]
+                    t2 = self._tidy(" ".join(w["t"] for w in got))
+                    value = parse(t2)
+                    if value is not None:
+                        return value, t2, got
+                    text = text or t2
+                return None, text, right
+
+            mass, mass_t, mass_w = row(m, self._p_mass)
+            if mass is None:
+                self.rock_why = f"Feld gesehen, Masse nicht gelesen ({mass_t[:20]!r})"
+                return None
+            res, res_t, res_w = row(r, self._p_res)
+            if res is None:
+                self.rock_why = f"Feld gesehen, Widerstand nicht gelesen ({res_t[:20]!r})"
+                return None
+            inst, _, _ = row(i, self._p_inst)
+
+            # the resistance's colour: red = the laser makes it worse, green = better, white = the rock's own
+            side = 0
+            if res_w:
+                xs0 = min(w["x"] for w in res_w); xs1 = max(w["x"] + w["w"] for w in res_w)
+                ys0 = min(w["y"] for w in res_w); ys1 = max(w["y"] + w["h"] for w in res_w)
+                crop = img.convert("RGB").crop((int(xs0), int(ys0), int(xs1) + 1, int(ys1) + 1))
+                lit = [p for p in crop.getdata() if max(p) > 150]
+                if len(lit) >= 8:
+                    tint = sum(p[0] - p[1] for p in lit) / len(lit)
+                    side = 1 if tint > 45 else -1 if tint < -45 else 0
+
+            # rows of text, to find the rock's name (above MASS) and what it is made of (under INSTABILITY)
+            rows: list[list[dict]] = []
+            for w in sorted(words, key=lambda w: w["cy"]):
+                if rows and abs(rows[-1][0]["cy"] - w["cy"]) < lh * .5:
+                    rows[-1].append(w)
+                else:
+                    rows.append([w])
+            left, span = min(m["x"], r["x"], i["x"]), lh * 30
+            name = ""
+            title = None
+            for rw in rows:
+                if m["cy"] - lh * 5 < rw[0]["cy"] < m["cy"] - lh * .7:
+                    near = sorted((w for w in rw if left - lh * 3 < w["x"] < left + span), key=lambda w: w["x"])
+                    t = " ".join(w["t"] for w in near).strip()
+                    if self._like(t, self.TITLES):
+                        title = near
+                    elif len(self._letters(t)) >= 3 and not re.search(r"\d", t):
+                        name = t[:40]  # the line nearest MASS wins
+            comp = []
+            for rw in rows:
+                if not (i["cy"] + lh * .7 < rw[0]["cy"] < i["cy"] + lh * 20):
+                    continue
+                near = sorted((w for w in rw if left - lh * 3 < w["x"] < left + span), key=lambda w: w["x"])
+                t = self._tidy(" ".join(w["t"] for w in near))
+                cm = re.match(r"\s*([A-Za-zÄÖÜäöüß()'\- ]{3,}?)\s*:?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%", t)
+                if cm and not self._like(cm.group(1), self.COMPS):
+                    comp.append({"name": cm.group(1).strip()[:30], "pct": float(cm.group(2).replace(",", "."))})
+                if len(comp) >= 8:
+                    break
+
+            # where the panel is, in the window
+            px0 = left - lh * 2
+            py0 = (title[0]["y"] if title else m["y"] - lh * 3) - lh
+            px1 = max([w["x"] + w["w"] for w in mass_w + res_w] + [m["x"] + m["w"] * 3]) + lh * 2
+            py1 = i["y"] + lh * 14
+            panel = (max(0, (ox + px0) / W), max(0, (oy + py0) / H), min(1, (ox + px1) / W), min(1, (oy + py1) / H))
+            rock = {"mass": mass, "res": res, "inst": inst, "side": side, "name": name, "comp": comp}
+            self.rock_why = ""
+            return rock, panel
+        finally:
+            del img
+
+    @staticmethod
+    def _fits(value: int) -> bool:
+        """Whether some ore (or salvage) signature makes this number: n rocks x signature."""
+        for ore in SIGNATURES.get().get("ores", []):
+            sig = ore.get("signature") or 0
+            if sig:
+                k = round(value / sig)
+                if 1 <= k <= 60 and abs(value - k * sig) <= value * 0.002:
+                    return True
+        return False
+
+    def _run(self) -> None:
+        import ctypes
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # real pixels, also on scaled screens
+        except (AttributeError, OSError):
+            pass
+        spot, candidate, seen, misses = None, None, 0, 0
+        last_mid = last_full = 0.0
+        rk = {"panel": None, "at": 0.0, "tries": 0, "misses": 0, "cand": None, "seen": 0}
+        while time.time() < self.on_until:
+            try:
+                hwnd = game_window()
+                if not hwnd:
+                    self.why = "Spiel läuft nicht"
+                elif ctypes.windll.user32.GetForegroundWindow() != hwnd:
+                    self.why = "Spielfenster nicht im Vordergrund"
+                elif not self.seat:
+                    self.why = "nur in einem Fahrzeug"
+                else:
+                    win = self._client_rect(hwnd)
+                    if not win:
+                        self.why = "Spielfenster minimiert"
+                    else:
+                        self.why = "liest"
+                        self._rock_step(win, rk, misses)
+                        skip = rk["panel"]
+                        now, hit = time.time(), None
+                        if spot:  # follow it: a small box round where it was
+                            cx, cy = spot
+                            hit = self._look(win, (max(0, cx - .12), max(0, cy - .08), min(1, cx + .12), min(1, cy + .08)), skip)
+                        if hit is None and now - last_mid > (0.6 if misses < 30 else 0.9):
+                            last_mid = now
+                            hit = self._look(win, (.30, .15, .70, .75), skip)  # round the crosshair
+                        if hit is None and now - last_full > (3 if misses < 30 else 6):
+                            last_full = now
+                            hit = self._look(win, (0, 0, 1, 1), skip)
+                        if hit:
+                            value, spot = hit
+                            misses = 0
+                            seen = seen + 1 if value == candidate else 1
+                            candidate = value
+                            if seen == 2:  # the same twice running
+                                self.last = {"value": value, "at": time.time()}
+                            time.sleep(0.3 if seen >= 2 else 0.06)
+                            continue
+                        misses += 1
+                        if misses >= 4:
+                            spot, seen = None, 0
+                time.sleep(0.25 if self.why == "liest" else 1.0)
+            except Exception as err:  # keep going; one bad frame must not stop it
+                self.why = f"Fehler: {err.__class__.__name__}"
+                time.sleep(2)
+        self.why = "aus"
+
+    def _rock_step(self, win: tuple[int, int, int, int], rk: dict, idle: int) -> None:
+        """Look for the SCAN RESULTS panel: right of the middle, the whole window every fourth time,
+        then follow it. Its numbers count once mass and resistance read the same twice running."""
+        now = time.time()
+        if now - rk["at"] < (0.45 if rk["panel"] else 2.5 if idle > 30 else 1.5):
+            return
+        rk["at"] = now
+        if rk["panel"]:
+            a, b, c, d = rk["panel"]
+            w, h = c - a, d - b
+            box = (max(0, a - w * .4), max(0, b - h * .3), min(1, c + w * .4), min(1, d + h * .3))
+        else:
+            rk["tries"] += 1
+            box = (0, 0, 1, 1) if rk["tries"] % 4 == 0 else (.45, .10, 1, .90)
+        got = self._rock(win, box)
+        if got is None:
+            rk["misses"] += 1
+            if rk["misses"] >= 4:
+                rk["panel"], rk["seen"], rk["cand"] = None, 0, None
+                if self.rock and self.rock.get("live"):
+                    self.rock = {**self.rock, "live": False}  # gone from the screen; the page keeps showing the last one
+            return
+        rock, rk["panel"] = got
+        rk["misses"] = 0
+        key = (rock["mass"], rock["res"])
+        rk["seen"] = rk["seen"] + 1 if key == rk["cand"] else 1
+        rk["cand"] = key
+        if rk["seen"] >= 2:
+            old = self.rock if self.rock and (self.rock["mass"], self.rock["res"]) == key else None
+            if old:  # same rock: keep what was read before when this look missed it
+                rock["inst"] = rock["inst"] if rock["inst"] is not None else old.get("inst")
+                rock["name"] = rock["name"] or old.get("name", "")
+                rock["comp"] = rock["comp"] or old.get("comp", [])
+            self.rock = {**rock, "at": old["at"] if old else now, "seen": now, "live": True}
+
+
+SCAN_READER = ScanReader()
+
+
+PASS_RE = re.compile(r"^[\x21-\x7e]{1,128}$")  # printable ASCII, as the game allows
+
+
+def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actions: bool):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):  # keep the console quiet
+            pass
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0]
+            if path == "/events":
+                self._events()
+            elif path == "/mission":
+                self._mission()
+            elif path == "/resources":
+                self._resources()
+            elif path == "/vehicle-image":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._json(VEHICLE_IMAGES.lookup(query.get("class", [""])[0][:80], query.get("name", [""])[0][:80]))
+            elif path == "/vehicle-power":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._json(VEHICLE_POWER.lookup(query.get("class", [""])[0][:80]))
+            elif path == "/faction-image":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._json(FACTION_IMAGES.lookup(query.get("name", [""])[0][:80]))
+            elif path == "/components":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                size = query.get("size", ["-1"])[0]
+                self._json(COMPONENTS.lookup(query.get("type", [""])[0], int(size) if size.isdigit() else -1))
+            elif path == "/item-name":
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._json(ITEM_NAMES.lookup(query.get("class", [""])[0][:100]))
+            elif path == "/scan-ocr":
+                self._json(SCAN_READER.status())
+            elif path == "/contracts":
+                self._json(GAME_LOG.snapshot())
+            elif path == "/signatures":
+                self._json(SIGNATURES.get())
+            elif path == "/actions":
+                self._json(actions.available())
+            elif path in ("/", "/index.html"):
+                self._file(WEB_DIR / "index.html", "text/html; charset=utf-8")
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND)
+
+        def do_POST(self):
+            if self.path == "/action":
+                self._action()
+                return
+            if self.path == "/scan-ocr":
+                if self.client_address[0] not in ("127.0.0.1", "::1"):
+                    self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
+                    return
+                try:
+                    length = min(int(self.headers.get("Content-Length", 0)), 1024)
+                    body = json.loads(self.rfile.read(length) or b"{}")
+                except ValueError:
+                    body = {}
+                self._json(SCAN_READER.set(bool(body.get("on")), bool(body.get("seat"))))
+                return
+            if self.path != "/passphrase":
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            if self.client_address[0] not in ("127.0.0.1", "::1"):
+                self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
+                return
+            try:
+                length = min(int(self.headers.get("Content-Length", 0)), 4096)
+                value = json.loads(self.rfile.read(length) or b"{}").get("passphrase", "").strip()
+            except (ValueError, AttributeError):
+                value = ""
+            if not PASS_RE.match(value):
+                self.send_error(HTTPStatus.BAD_REQUEST, "Ungueltige Passphrase")
+                return
+            try:
+                CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+                PASS_FILE.write_text(value + "\n", encoding="utf-8")
+            except OSError as err:
+                print(f"[bridge] Passphrase nicht gespeichert: {err}", file=sys.stderr)
+            secret.set(value)
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.end_headers()
+
+        def _action(self) -> None:
+            local = self.client_address[0] in ("127.0.0.1", "::1")
+            if not local and not remote_actions:
+                self._json({"ok": False, "status": "FORBIDDEN",
+                            "message": "Steuern nur am PC – oder Bridge mit --remote-actions starten."})
+                return
+            try:
+                length = min(int(self.headers.get("Content-Length", 0)), 4096)
+                name = str(json.loads(self.rfile.read(length) or b"{}").get("action", ""))
+            except (ValueError, AttributeError):
+                name = ""
+            self._json(actions.trigger(name))
+
+        def _mission(self) -> None:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            result = MISSIONS.lookup(query.get("id", [""])[0], query.get("title", [""])[0])
+            body = json.dumps(result, ensure_ascii=False).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _resources(self) -> None:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            names = [n for n in query.get("name", []) if n.strip()][:6]
+            self._json(RESOURCES.lookup(names, query.get("system", [""])[0]))
+
+        def _json(self, result: dict) -> None:
+            body = json.dumps(result, ensure_ascii=False).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _file(self, file: Path, ctype: str) -> None:
+            body = file.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _events(self) -> None:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            seen = -1
+            last_status = None
+            try:
+                while True:
+                    seen = hub.wait(seen, timeout=15)
+                    chunks = []
+                    if hub.status_json != last_status:
+                        last_status = hub.status_json
+                        chunks.append(f"event: status\ndata: {last_status}\n\n")
+                    frame = hub.frame_json
+                    if frame is not None:
+                        chunks.append(f"event: frame\ndata: {frame}\n\n")
+                    if not chunks:
+                        chunks.append(": keep-alive\n\n")
+                    self.wfile.write("".join(chunks).encode("utf-8"))
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+
+    return Handler
+
+
+def read_passphrase(args) -> str | None:
+    if args.passphrase:
+        return args.passphrase
+    if os.environ.get("SC_TELEMETRY_PASSPHRASE"):
+        return os.environ["SC_TELEMETRY_PASSPHRASE"]
+    if PASS_FILE.exists():
+        return PASS_FILE.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mock", action="store_true", help="mit mock_server.py statt dem Spiel verbinden")
+    parser.add_argument("--target", help=f"gRPC-Adresse (Standard {GAME_TARGET})")
+    parser.add_argument("--passphrase", help="Passphrase aus den Spieleinstellungen")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="HTTP-Adresse; 0.0.0.0 macht das Dashboard im LAN sichtbar (ohne Passwort!)")
+    parser.add_argument("--port", type=int, default=8742, help="HTTP-Port (Standard 8742)")
+    parser.add_argument("--open", action="store_true", help="Dashboard im Browser öffnen (Standard in der .exe)")
+    parser.add_argument("--no-open", action="store_true", help="Browser nicht öffnen")
+    parser.add_argument("--remote-actions", action="store_true",
+                        help="Schalter auch von anderen Geräten im LAN erlauben (mit --host 0.0.0.0)")
+    parser.add_argument("--game-log", help="Pfad zur Game.log von Star Citizen (Standard: automatisch suchen)")
+    parser.add_argument("--no-game-log", action="store_true", help="Game.log nicht lesen (keine Auftragsliste)")
+    parser.add_argument("--no-focus", action="store_true",
+                        help="Spielfenster vor einer Aktion nicht automatisch in den Vordergrund holen")
+    args = parser.parse_args()
+    open_browser = (args.open or FROZEN) and not args.no_open
+
+    target = args.target or (MOCK_TARGET if args.mock else GAME_TARGET)
+    passphrase = MOCK_PASSPHRASE if args.mock and not args.passphrase else read_passphrase(args)
+    if not passphrase:
+        print("[bridge] Noch keine Passphrase - das Dashboard fragt im Browser danach.")
+    secret = Secret(passphrase)
+    hub = Hub()
+
+    class QuietServer(ThreadingHTTPServer):
+        def handle_error(self, request, client_address):
+            if isinstance(sys.exc_info()[1], ConnectionError):
+                return  # browser tab closed or reloaded
+            super().handle_error(request, client_address)
+
+    shown = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
+    url = f"http://{shown}:{args.port}/"
+    try:
+        actions = ActionClient(target, secret, focus=not args.no_focus)
+        server = QuietServer((args.host, args.port), make_handler(hub, secret, actions, args.remote_actions))
+    except OSError:
+        # port taken - most likely the dashboard is already running: just show it
+        print(f"[bridge] Port {args.port} ist belegt - läuft das Dashboard schon? Öffne {url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
+    server.daemon_threads = True
+    threading.Thread(target=stream_loop, args=(hub, target, secret), daemon=True).start()
+    if not args.no_game_log:
+        if args.game_log:
+            GAME_LOG._fixed = Path(args.game_log)
+        threading.Thread(target=GAME_LOG.run, daemon=True).start()
+    print(f"[bridge] Dashboard: {url}   (Telemetrie von {target})")
+    print("[bridge] Dieses Fenster offen lassen; Schließen beendet das Dashboard.")
+    if open_browser:
+        webbrowser.open(url)
+    if args.host == "0.0.0.0":
+        print("[bridge] Achtung: im ganzen Netzwerk erreichbar, ohne Anmeldung.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

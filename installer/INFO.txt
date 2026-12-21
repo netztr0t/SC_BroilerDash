@@ -1,0 +1,33 @@
+﻿SC Telemetrie - Live-Dashboard für Star Citizen
+
+Zeigt Schiffs- und Vitalwerte, Standort, Quantum-Antrieb und deinen aktuellen
+Auftrag live im Browser - auf dem zweiten Monitor, Tablet oder Handy.
+Daten kommen aus der offiziellen Telemetry API von Star Citizen (ab Alpha 5.0).
+
+So geht's nach der Installation:
+1. Star Citizen starten.
+2. Im Spiel: Options -> Comms, FOIP, VR & Head Tracking
+   -> Game Telemetry auf "Yes" stellen.
+3. "SC Telemetrie" starten. Der Browser öffnet sich und fragt einmal nach der
+   Passphrase, die im Spiel unter Game Telemetry angezeigt wird.
+
+Das kleine Konsolenfenster muss offen bleiben, solange du das Dashboard nutzt.
+
+Schalter (Energie, Licht, Fahrwerk, Quantum, Landefreigabe, Mining ...):
+Im Spiel zusätzlich "Game Telemetry Actions" auf "Yes" stellen. Ohne diese
+Einstellung zeigt das Dashboard nur an.
+
+Auto-Lesen beim Mining (Häkchen am Signatur-Rechner, anfangs aus):
+Liest RS-Zahl, Masse, Widerstand und Instabilität mit der Texterkennung von
+Windows vom Bildschirm. Das Spiel muss dafür im Modus "Rahmenlos" oder
+"Fenster" laufen. Das Bild wird nicht gespeichert und nicht verschickt.
+
+Missionen, Orte, Rohstoffe und Fahrzeugdaten kommen aus der Star Citizen
+Wiki API (api.star-citizen.wiki); dabei werden nur Namen und IDs aus dem
+Spiel gesendet, nie dein Spielername oder deine Passphrase.
+
+Anleitung mit Bildern: https://github.com/netztr0t/SC_BroilerDash
+
+This project is unofficial and independent. It is neither endorsed nor
+supported by Roberts Space Industries or Cloud Imperium Games.
+Star Citizen is a trademark of Cloud Imperium Games.

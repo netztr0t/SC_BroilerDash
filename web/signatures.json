@@ -1,0 +1,567 @@
+{
+"built": 1797807737,
+"version": "4.10.3-LIVE.13165946",
+"location_count": 232,
+"ores": [
+{
+"label": "Debris (Avenger Titan)",
+"signature": 1700,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 4
+},
+{
+"label": "Debris (Ares Inferno)",
+"signature": 1850,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 6
+},
+{
+"label": "Amiant",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Amioshi Plague",
+"signature": 2000,
+"tier": null,
+"mining_type": "Remains",
+"kind": "remains",
+"locations": 20
+},
+{
+"label": "Armillaria",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 20
+},
+{
+"label": "Debris (Redeemer)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 3
+},
+{
+"label": "Decari",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Degnous",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 2
+},
+{
+"label": "Flareweed",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Fotia",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Golden Medmon",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 2
+},
+{
+"label": "Heartofthe Woods",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Pingala",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Pitambu",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 2
+},
+{
+"label": "Prota",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 5
+},
+{
+"label": "Ranta Dung",
+"signature": 2000,
+"tier": null,
+"mining_type": "Remains",
+"kind": "remains",
+"locations": 16
+},
+{
+"label": "Reclaimer Multi Geo",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Revenant",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 2
+},
+{
+"label": "Ship Debris (Avenger Nose)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Avenger Wing A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Avenger Wingtip)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Jav Exhaust A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Jav Exhaust B)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 374
+},
+{
+"label": "Ship Debris (Jav Panel A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 374
+},
+{
+"label": "Ship Debris (Jav Panel B)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 374
+},
+{
+"label": "Ship Debris (Jav Panel C)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 374
+},
+{
+"label": "Ship Debris (Vangaurd Nose)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Floor A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Floor B)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Tail)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Thruster A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Wall B)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Ship Debris (Vanguard Wing A)",
+"signature": 2000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 187
+},
+{
+"label": "Sunset Berry",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Wuotan",
+"signature": 2000,
+"tier": null,
+"mining_type": "Harvestables",
+"kind": "harvestable",
+"locations": 1
+},
+{
+"label": "Debris (C2)",
+"signature": 2400,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 58
+},
+{
+"label": "Aphorite",
+"signature": 3000,
+"tier": null,
+"mining_type": "FPS Mining",
+"kind": "mineable",
+"locations": 135
+},
+{
+"label": "Debris (890)",
+"signature": 3000,
+"tier": null,
+"mining_type": "Salvage",
+"kind": "salvage",
+"locations": 59
+},
+{
+"label": "Dolivine",
+"signature": 3000,
+"tier": null,
+"mining_type": "FPS Mining",
+"kind": "mineable",
+"locations": 135
+},
+{
+"label": "Hadanite",
+"signature": 3000,
+"tier": null,
+"mining_type": "FPS Mining",
+"kind": "mineable",
+"locations": 126
+},
+{
+"label": "Janalite",
+"signature": 3000,
+"tier": null,
+"mining_type": "FPS Mining",
+"kind": "mineable",
+"locations": 119
+},
+{
+"label": "Quantainium",
+"signature": 3170,
+"tier": "legendary",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 66
+},
+{
+"label": "Stileron",
+"signature": 3185,
+"tier": "legendary",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 92
+},
+{
+"label": "Savrilium",
+"signature": 3200,
+"tier": "legendary",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 2
+},
+{
+"label": "Ouratite",
+"signature": 3370,
+"tier": "epic",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 4
+},
+{
+"label": "Riccite",
+"signature": 3385,
+"tier": "epic",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 92
+},
+{
+"label": "Lindinium",
+"signature": 3400,
+"tier": "epic",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 2
+},
+{
+"label": "Beryl",
+"signature": 3540,
+"tier": "rare",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 56
+},
+{
+"label": "Taranite",
+"signature": 3555,
+"tier": "rare",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 13
+},
+{
+"label": "Borase",
+"signature": 3570,
+"tier": "rare",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 11
+},
+{
+"label": "Gold",
+"signature": 3585,
+"tier": "rare",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 12
+},
+{
+"label": "Bexalite",
+"signature": 3600,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 18
+},
+{
+"label": "Laranite",
+"signature": 3825,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 5
+},
+{
+"label": "Aslarite",
+"signature": 3840,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 64
+},
+{
+"label": "Titanium",
+"signature": 3855,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 64
+},
+{
+"label": "Tungsten",
+"signature": 3870,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 11
+},
+{
+"label": "Agricium",
+"signature": 3885,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 18
+},
+{
+"label": "Torite",
+"signature": 3900,
+"tier": "uncommon",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 94
+},
+{
+"label": "Beradom",
+"signature": 4000,
+"tier": null,
+"mining_type": "Vehicle Mining",
+"kind": "mineable",
+"locations": 18
+},
+{
+"label": "Feynmaline",
+"signature": 4000,
+"tier": null,
+"mining_type": "Vehicle Mining",
+"kind": "mineable",
+"locations": 18
+},
+{
+"label": "Glacosite",
+"signature": 4000,
+"tier": null,
+"mining_type": "Vehicle Mining",
+"kind": "mineable",
+"locations": 18
+},
+{
+"label": "Hephaestanite",
+"signature": 4180,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 17
+},
+{
+"label": "Tin",
+"signature": 4195,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 92
+},
+{
+"label": "Quartz",
+"signature": 4210,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 90
+},
+{
+"label": "Corundum",
+"signature": 4225,
+"tier": "rare",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 99
+},
+{
+"label": "Copper",
+"signature": 4240,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 85
+},
+{
+"label": "Silicon",
+"signature": 4255,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 69
+},
+{
+"label": "Iron",
+"signature": 4270,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 93
+},
+{
+"label": "Aluminum",
+"signature": 4285,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 155
+},
+{
+"label": "Ice",
+"signature": 4300,
+"tier": "common",
+"mining_type": "Ship Mining",
+"kind": "mineable",
+"locations": 80
+}
+]
+}

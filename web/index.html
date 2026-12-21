@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC Telemetrie – Schiff &amp; Vitalwerte</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #338ced;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.35; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .02em; }
+  .hdr-item { display: flex; flex-direction: column; min-width: 0; }
+  .hdr-item .k { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+  .hdr-item .v { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
+  .spacer { flex: 1; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+          border: 1px solid var(--border); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+  .pill[data-s="good"] .dot { background: var(--good); }
+  .pill[data-s="warning"] .dot { background: var(--warning); }
+  .pill[data-s="critical"] .dot { background: var(--critical); }
+  #conn-detail { color: var(--ink-2); font-size: 12px; }
+
+  /* Masonry: tiny 2px rows; each card spans as many rows as it is tall (set by fitCard), so cards
+     stack directly under each other instead of leaving the gaps of equal-height grid rows */
+  main { display: grid; column-gap: 14px; row-gap: 0; padding: 14px 20px 10px;
+         grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); grid-auto-rows: 2px;
+         grid-auto-flow: row dense; align-items: start; position: relative; }
+  main > .card { margin-bottom: 14px; }
+  /* picture of the current vehicle, loaded from the community wiki at runtime */
+  .veh-img { position: relative; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+             aspect-ratio: 16 / 7; background: #02080d; }
+  .veh-img[hidden] { display: none; }
+  .veh-img img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .92; }
+  .veh-img::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                    background: linear-gradient(180deg, transparent 55%, rgba(2, 10, 16, .85)),
+                                repeating-linear-gradient(0deg, rgba(120, 220, 255, .05) 0 1px, transparent 1px 3px); }
+  .veh-img figcaption { position: absolute; right: 8px; bottom: 5px; z-index: 1; font-size: 10px; letter-spacing: .04em; }
+  .veh-img figcaption a { color: var(--ink-2); text-decoration: none; }
+  .veh-img figcaption a:hover { color: var(--ink); text-decoration: underline; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card.wide { grid-column: span 2; }
+  @media (max-width: 720px) { .card.wide { grid-column: auto; } }
+  .card h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--ink-2);
+             text-transform: uppercase; letter-spacing: .08em; display: flex; justify-content: space-between; gap: 8px; }
+  .card h2 .sub { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); }
+  .card.absent .body { opacity: .35; }
+  .absent-note { display: none; color: var(--ink-2); font-size: 12px; margin: -4px 0 8px; }
+  .card.absent .absent-note { display: block; }
+
+  .hero { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 10px; }
+  .hero .num { font-size: 40px; font-weight: 600; line-height: 1; }
+  .hero .unit { color: var(--ink-2); font-size: 14px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; }
+  .stat .k { font-size: 11px; color: var(--ink-2); }
+  .stat .v { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v small { font-size: 11px; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
+
+  .meter { margin: 0 0 10px; }
+  .meter .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .meter .lbl { color: var(--ink-2); font-size: 12px; }
+  .meter .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .meter .track { height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+  .meter .fill { height: 100%; width: 0; background: var(--series-1); border-radius: 4px; }
+  .meter[data-s="warning"] .fill { background: var(--warning); }
+  .meter[data-s="serious"] .fill { background: var(--serious); }
+  .meter[data-s="critical"] .fill { background: var(--critical); }
+
+  .flag { display: none; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; margin-left: 6px; color: #0b0b0b; }
+  [data-s="warning"] > .row .flag, .flag[data-s="warning"] { display: inline-block; background: var(--warning); }
+  [data-s="serious"] > .row .flag, .flag[data-s="serious"] { display: inline-block; background: var(--serious); }
+  [data-s="critical"] > .row .flag, .flag[data-s="critical"] { display: inline-block; background: var(--critical); color: #fff; }
+
+  .section-k { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 8px; }
+
+  /* Shield faces: front on top, back below, left/right at the sides */
+  .shields { display: grid; grid-template-columns: 1fr 1.2fr 1fr; grid-template-rows: auto auto auto; gap: 6px; margin-bottom: 12px; }
+  .face { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; text-align: center; position: relative; overflow: hidden; }
+  .face .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--series-1); width: 0; }
+  .face[data-s="warning"] .bar { background: var(--warning); }
+  .face[data-s="serious"] .bar { background: var(--serious); }
+  .face[data-s="critical"] .bar { background: var(--critical); }
+  .face .k { font-size: 11px; color: var(--ink-2); }
+  .face .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .face.center { border: none; display: flex; flex-direction: column; justify-content: center; }
+  .face.center .v { font-size: 22px; }
+  #f-front { grid-column: 2; grid-row: 1; }
+  #f-left { grid-column: 1; grid-row: 2; }
+  #f-total { grid-column: 2; grid-row: 2; }
+  #f-right { grid-column: 3; grid-row: 2; }
+  #f-back { grid-column: 2; grid-row: 3; }
+  /* The game sends 1 face (bubble shield), 2 (front/back) or 4 (quadrants): show only what exists. */
+  #shield-box[data-faces="1"] { grid-template-columns: 1fr; }
+  #shield-box[data-faces="1"] .face:not(.center) { display: none; }
+  #shield-box[data-faces="1"] #f-total { grid-column: 1; grid-row: 1; border: 1px solid var(--border); padding: 12px 8px 14px;
+    background: radial-gradient(ellipse at center, rgba(79, 216, 255, .12), transparent 70%); }
+  #shield-box[data-faces="2"] #f-left, #shield-box[data-faces="2"] #f-right { visibility: hidden; }
+  #f-total .bar { display: none; }
+  #shield-box[data-faces="1"] #f-total .bar { display: block; }
+
+  /* Annunciators */
+  .ann { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .ann div { border: 1px solid var(--border); border-radius: 6px; padding: 6px 2px; text-align: center; }
+  .ann b { display: block; font-size: 12px; letter-spacing: .06em; }
+  .ann span { display: block; font-size: 10px; color: var(--ink-2); }
+  .ann .off b { color: var(--axis); }
+  .ann .nominal { border-color: rgba(10,172,35,.55); }
+  .ann .nominal b { color: var(--good); }
+  .ann .minor { background: var(--warning); border-color: var(--warning); }
+  .ann .major { background: var(--critical); border-color: var(--critical); }
+  .ann .minor b, .ann .minor span { color: #0b0b0b; }
+  .ann .major b, .ann .major span { color: #fff; }
+  .ann .flash { animation: flash 1s steps(1) infinite; }
+  @keyframes flash { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .ann .flash { animation: none; outline: 2px dashed var(--ink); outline-offset: -4px; } }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink-2); }
+  .chip.on { color: var(--ink); border-color: rgba(51,140,237,.6); background: rgba(51,140,237,.15); }
+  .chip.on::before { content: "● "; color: var(--series-1); }
+  .chip.off::before { content: "○ "; }
+  .chip.na { opacity: .4; text-decoration: line-through; }
+  .chip.bad { color: var(--ink); border-color: var(--critical); }
+  .chip.bad::before { content: "✖ "; color: var(--critical); }
+
+  /* jurisdiction badge: logo from the community wiki, loaded at runtime */
+  .faction { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; padding: 10px 12px; text-decoration: none;
+             border: 1px solid var(--border); border-radius: 6px; background: rgba(79, 216, 255, .04); color: inherit; }
+  .faction[hidden] { display: none; }
+  .faction:not([hidden]) ~ .kv .juris-row { display: none; } /* the badge already names it */
+  .faction:hover { border-color: var(--accent); }
+  .faction-img { flex: 0 0 64px; height: 64px; display: grid; place-items: center; }
+  .faction-img img { max-width: 64px; max-height: 64px; object-fit: contain; }
+  /* logos become a holo silhouette, so dark and colored logos read the same on the dark surface */
+  .faction.logo .faction-img img { filter: brightness(0) invert(1) drop-shadow(0 0 6px var(--accent-glow)); opacity: .9; }
+  .faction:not(.logo) .faction-img img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }
+  .faction-txt { display: grid; gap: 2px; min-width: 0; }
+  .faction-txt small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+  .faction-txt b { font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .faction-txt em { font-style: normal; font-size: 10px; color: var(--ink-2); }
+  /* weapon list: identical weapons in the same state are grouped ("2×") */
+  .wl { margin-top: 12px; display: grid; gap: 4px; }
+  .wl:empty { display: none; }
+  .wl-row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; font-size: 12.5px;
+            padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: rgba(79, 216, 255, .03); }
+  .wl-row.out { opacity: .45; }
+  .wl-n { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wl-st { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; border: 1px solid; }
+  .wl-st.ready { color: var(--good); border-color: currentColor; }
+  .wl-st.wait { color: var(--warning); border-color: currentColor; }
+  .wl-st.off { color: var(--ink-2); border-color: var(--border); }
+  /* language switch: two small flags at the right end of the header */
+  .lang { display: flex; gap: 6px; margin-left: 14px; }
+  .lang button { padding: 0; width: 26px; height: 17px; border: 1px solid var(--border); border-radius: 2px; background: none;
+                 cursor: pointer; opacity: .45; filter: saturate(.6); line-height: 0; }
+  .lang button svg { width: 100%; height: 100%; display: block; }
+  .lang button:hover { opacity: .85; }
+  .lang button.active { opacity: 1; filter: none; border-color: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+  /* mining card */
+  .mine-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .mine-row:not(:has(.pw:not([hidden]))) { display: none; }
+  .pw.danger { border-color: rgba(255, 176, 32, .45); }
+  .pw.danger b, .pw.danger .ico { color: var(--warning); }
+  .sig { margin-top: 10px; }
+  .sig .section-k { display: block; margin: 4px 0 6px; }
+  .sig-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sig-auto { display: flex; align-items: center; gap: 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+              color: var(--ink-2); cursor: pointer; user-select: none; }
+  .sig-auto input { accent-color: var(--accent); margin: 0; }
+  .sig-auto:has(input:checked) { color: var(--accent); }
+  .sig-ocr { margin: -2px 0 6px; font-size: 11px; color: var(--ink-2); }
+  .sig-ocr.live { color: var(--accent); }
+  .sig-in input.flash { animation: sigflash 1.2s ease-out; }
+  .rock { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: rgba(4, 18, 27, .55); }
+  .rock.flash { animation: sigflash 1.2s ease-out; }
+  .rock.stale { opacity: .6; }
+  .rock-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .rock-head b { color: #fff; font-weight: 600; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rock-age { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+  .rock-age.live { color: var(--accent); }
+  .rock .stats { gap: 6px 10px; }
+  .rock .stat .v { font-size: 16px; }
+  .rock-bar { height: 3px; margin-top: 4px; background: var(--grid); border-radius: 2px; overflow: hidden; }
+  .rock-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .rock-res.up .v { color: var(--critical); }
+  .rock-res.down .v { color: var(--good); }
+  .rock-note { display: block; font-size: 10.5px; color: var(--ink-2); margin-top: 2px; }
+  .rock-comp { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+  .rock-comp li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .rock-comp .rock-bar { grid-column: 1 / -1; margin-top: 0; height: 2px; }
+  .rock-comp span:last-of-type { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  @keyframes sigflash { from { box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent-glow); } to { box-shadow: none; } }
+  .sig-in { display: flex; gap: 6px; }
+  .sig-in input { flex: 1; min-width: 0; background: #04121b; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
+                  padding: 7px 10px; font: inherit; font-size: 16px; letter-spacing: .04em; }
+  .sig-in input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .sig-in button { background: none; border: 1px solid var(--border); color: var(--ink-2); border-radius: 4px; padding: 0 10px; cursor: pointer; }
+  .sig-out { margin-top: 8px; display: grid; gap: 5px; font-size: 12.5px; }
+  .sig-hit { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: baseline; padding: 6px 8px;
+             border: 1px solid var(--border); border-radius: 4px; background: rgba(79, 216, 255, .04); }
+  .sig-hit.best { border-color: var(--accent); background: rgba(79, 216, 255, .1); }
+  .sig-hit.near { opacity: .7; }
+  .sig-k { color: var(--accent); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sig-names b { color: var(--ink); }
+  .sig-names small { display: block; color: var(--ink-2); font-size: 11px; margin-top: 2px; }
+  .sig-away { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+  .sig-note { color: var(--ink-2); font-size: 11.5px; line-height: 1.45; }
+  /* dragging tiles by their title bar */
+  .drag-handle { cursor: grab; touch-action: none; user-select: none; }
+  body.is-dragging, body.is-dragging .drag-handle { cursor: grabbing; }
+  .card.dragging { opacity: .45; outline: 1px dashed var(--accent); }
+  .card.drop-before { box-shadow: 0 -3px 0 0 var(--accent), 0 0 18px var(--accent-glow); }
+  .card.drop-after { box-shadow: 0 3px 0 0 var(--accent), 0 0 18px var(--accent-glow); }
+  /* free space under each column, shown while dragging: drop a tile there to put it at the end of that column */
+  .drop-zone { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: center;
+               border: 1px dashed rgba(79, 216, 255, .35); border-radius: 6px; background: rgba(79, 216, 255, .03);
+               color: var(--ink-2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; pointer-events: auto; }
+  body.is-dragging main { padding-bottom: 120px; }
+  .drop-zone.hot { border-color: var(--accent); background: rgba(79, 216, 255, .12); color: var(--accent);
+                   box-shadow: 0 0 18px var(--accent-glow); }
+  .layout-reset { margin-left: auto; background: none; border: 1px solid var(--border); color: var(--accent); border-radius: 4px;
+                  padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer; }
+  .layout-reset[hidden] { display: none; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--ink-2); }
+  .c-title { font-size: 17px; font-weight: 600; margin: 0 0 2px; overflow-wrap: anywhere; }
+  .c-giver { color: var(--ink-2); font-size: 13px; margin: 0 0 12px; }
+  .c-obj { border-left: 3px solid var(--series-1); background: rgba(51,140,237,.08); border-radius: 0 6px 6px 0;
+           padding: 8px 10px; margin-bottom: 12px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+  .c-obj .k { display: block; font-size: 11px; font-weight: 500; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+  .c-nav { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 12px; }
+  .c-nav button { background: none; border: 1px solid var(--border); color: var(--ink-2); border-radius: 4px; min-width: 28px;
+                  height: 26px; padding: 0 8px; cursor: pointer; font: inherit; font-size: 15px; line-height: 1; }
+  .c-nav button:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); }
+  .c-nav button:disabled { opacity: .35; cursor: default; }
+  .c-pos { color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 38px; text-align: center; }
+  .c-state { flex: 1; text-align: right; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+  .c-state.live { color: var(--accent); }
+  .c-nav .c-del { font-size: 12px; }
+  .c-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 10px; }
+  .c-list button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(79, 216, 255, .04);
+                   border: 1px solid var(--border); color: var(--ink-2); border-radius: 4px; padding: 3px 8px; font: inherit; font-size: 11.5px; cursor: pointer; }
+  .c-list button:hover { color: var(--ink); border-color: var(--accent); }
+  .c-list button.on { color: var(--ink); border-color: var(--accent); background: rgba(79, 216, 255, .14); }
+  .c-list button.live::before { content: "● "; color: var(--accent); }
+  .c-list button.ended { opacity: .55; }
+  .c-tags { display: flex; gap: 5px; margin: 2px 0 4px; }
+  .c-tags:empty { display: none; }
+  .c-tags span { font-size: 10.5px; letter-spacing: .05em; padding: 1px 6px; border: 1px solid var(--border); border-radius: 3px; color: var(--ink-2); }
+  .c-tags span.bp { color: var(--accent); border-color: var(--accent); }
+  .c-objs { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
+  .c-objs li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; color: var(--ink); }
+  .c-objs li::before { content: "○"; color: var(--accent); }
+  .c-objs li.done { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+  .c-objs li.done::before { content: "✓"; color: var(--good, #3ddc97); }
+  .c-objs li.failed::before { content: "✕"; color: var(--critical, #ff5a5a); }
+  .c-state.ended { color: var(--ink-2); }
+  .c-hint { margin: 0 0 10px; padding: 7px 10px; font-size: 12px; line-height: 1.45; color: var(--ink-2);
+            border: 1px dashed var(--border); border-radius: 4px; }
+  .c-wiki { margin-top: 14px; border-top: 1px solid var(--grid); padding-top: 10px; font-size: 13px; }
+  .c-wiki .src { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .c-wiki .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .c-wiki .desc { white-space: pre-line; max-height: 280px; overflow: auto; color: var(--ink); line-height: 1.45;
+                  background: #141414; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .c-wiki .note { color: var(--ink-2); }
+  .c-wiki a { color: var(--series-1); }
+  .kv dd { margin: 0; font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Speed chart */
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 150px; }
+  .chart .grid line { stroke: var(--grid); stroke-width: 1; }
+  .chart .base { stroke: var(--axis); stroke-width: 1; }
+  .chart .tick { fill: var(--ink-2); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .chart .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .xhair { stroke: var(--ink-2); stroke-width: 1; }
+  .chart .dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
+  .tip { position: absolute; pointer-events: none; background: #262626; border: 1px solid var(--border); border-radius: 6px;
+         padding: 4px 8px; font-size: 12px; white-space: nowrap; display: none; transform: translate(-50%, -110%); }
+  .tip b { font-variant-numeric: tabular-nums; }
+
+  .log { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 190px; overflow: auto; }
+  .log li { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--grid); }
+  .log li time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .log .empty { color: var(--ink-2); border: none; }
+
+  /* Context layouts: a card shows only in the modes its data-layout lists (see applyMode) */
+  .card[hidden], [data-modes][hidden], #shield-box[hidden], #ann[hidden] { display: none !important; }
+  #mode { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+          background: rgba(51,140,237,.18); border: 1px solid rgba(51,140,237,.6); white-space: nowrap; }
+  body[data-mode="foot"] #card-vitals { grid-column: span 2; }
+  body[data-mode="foot"] #card-vitals .body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  body[data-mode="foot"] #card-vitals .meter { margin-bottom: 14px; }
+  body[data-mode="foot"] #card-vitals .meter .track { height: 12px; border-radius: 6px; }
+  body[data-mode="foot"] #card-vitals .meter .val { font-size: 18px; }
+  @media (max-width: 720px) {
+    body[data-mode="foot"] #card-vitals { grid-column: auto; }
+    body[data-mode="foot"] #card-vitals .body { grid-template-columns: 1fr; }
+  }
+  .path { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+  .path b { color: var(--ink); font-size: 20px; display: block; }
+
+  footer { color: var(--ink-2); font-size: 12px; padding: 0 20px 18px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+  /* =====================================================================
+     Holo theme - inspired by in-game holo UIs (own artwork, no CIG assets)
+     ===================================================================== */
+  :root {
+    --page: #02070b;
+    --surface: rgba(10, 34, 48, .62);
+    --ink: #dcf7ff;
+    --ink-2: #80b3c7;
+    --grid: rgba(90, 200, 240, .14);
+    --axis: rgba(90, 200, 240, .38);
+    --border: rgba(90, 210, 255, .30);
+    --accent: #4fd8ff;
+    --accent-glow: rgba(79, 216, 255, .55);
+    --series-1: #4fd8ff;
+    --good: #3ee08f;
+    --warning: #ffc23d;
+    --serious: #ff8a4c;
+    --critical: #ff4d5e;
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  }
+  body { background: radial-gradient(ellipse at 50% -15%, #0f3a52 0%, #04131d 45%, #010509 100%) fixed; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      repeating-linear-gradient(0deg, rgba(120, 220, 255, .03) 0 1px, transparent 1px 3px),
+      linear-gradient(rgba(79, 216, 255, .045) 1px, transparent 1px) 0 0 / 56px 56px,
+      linear-gradient(90deg, rgba(79, 216, 255, .045) 1px, transparent 1px) 0 0 / 56px 56px;
+  }
+  header, main, footer { position: relative; z-index: 1; }
+
+  header {
+    background: linear-gradient(180deg, rgba(12, 46, 66, .9), rgba(5, 20, 30, .7));
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 0 rgba(79, 216, 255, .18), 0 10px 30px rgba(0, 0, 0, .45);
+  }
+  header h1 { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600;
+              letter-spacing: .22em; text-transform: uppercase; color: var(--accent); text-shadow: 0 0 12px var(--accent-glow); }
+  header h1 .ico { width: 22px; height: 22px; }
+  .hdr-item .k { color: var(--ink-2); letter-spacing: .14em; }
+  .hdr-item .v { color: #fff; }
+
+  .pill, #mode { border-radius: 2px; border: 1px solid var(--border); background: rgba(79, 216, 255, .08);
+                 letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
+  .pill .dot { border-radius: 0; transform: rotate(45deg); width: 7px; height: 7px; box-shadow: 0 0 6px currentColor; }
+  .pill[data-s="good"] .dot { color: var(--good); }
+  .pill[data-s="warning"] .dot { color: var(--warning); }
+  .pill[data-s="critical"] .dot { color: var(--critical); }
+  #mode { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); border-color: var(--accent);
+          box-shadow: 0 0 10px rgba(79, 216, 255, .25), inset 0 0 10px rgba(79, 216, 255, .12); padding: 3px 10px; }
+  #mode .ico { width: 15px; height: 15px; }
+
+  /* chamfered holo panels */
+  .card {
+    --cut: 16px;
+    border: none; border-radius: 0;
+    background: linear-gradient(165deg, rgba(20, 66, 90, .55) 0%, rgba(7, 26, 38, .62) 60%, rgba(4, 16, 24, .7) 100%);
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    box-shadow: inset 0 0 0 1px var(--border), inset 0 0 50px rgba(79, 216, 255, .05);
+    position: relative;
+  }
+  .card::before, .card::after { content: ""; position: absolute; height: 2px; width: calc(var(--cut) * 1.42);
+                                background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); transform-origin: 0 50%; }
+  .card::before { left: 0; top: var(--cut); transform: rotate(-45deg); }
+  .card::after { right: calc(var(--cut) * -0.42 + 0px); bottom: 0; left: auto; transform-origin: 100% 50%;
+                 transform: translate(0, calc(var(--cut) * -1)) rotate(-45deg); opacity: .55; }
+  .card h2 { color: var(--accent); letter-spacing: .16em; font-size: 12px; padding-bottom: 8px; margin-bottom: 12px;
+             border-bottom: 1px solid var(--grid); position: relative; }
+  .card h2::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 48px; height: 1px;
+                    background: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+  .card h2 .sub { color: var(--ink); letter-spacing: .04em; }
+  .ttl { display: inline-flex; align-items: center; gap: 8px; }
+  .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+         stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--accent-glow)); }
+  .card.absent .absent-note { color: var(--ink-2); font-style: italic; }
+
+  .hero .num { font-size: 48px; font-weight: 300; color: #fff; text-shadow: 0 0 18px var(--accent-glow); font-variant-numeric: tabular-nums; }
+  .hero .unit { color: var(--accent); letter-spacing: .1em; }
+  /* the unit is the toggle: km/h <-> m/s */
+  button.unit { background: none; border: 1px dashed transparent; border-radius: 3px; padding: 1px 5px; font: inherit;
+                font-size: 14px; cursor: pointer; }
+  button.unit:hover { border-color: var(--accent); }
+  .stat .k, .meter .lbl, .kv dt, .section-k { color: var(--ink-2); letter-spacing: .06em; }
+  .section-k { color: var(--accent); opacity: .85; }
+  .stat .v { color: #fff; font-weight: 500; }
+  .stat .v:has(.flag) { white-space: normal; overflow: visible; }
+  .stat .v .flag { margin: 2px 0 0; }
+  .stat .v > span[data-k] { white-space: nowrap; }
+
+  /* segmented holo bars */
+  .meter .track { height: 9px; border-radius: 0; background: rgba(79, 216, 255, .10);
+                  -webkit-mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px);
+                          mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px); }
+  .meter .fill { border-radius: 0; background: linear-gradient(90deg, rgba(79, 216, 255, .55), var(--accent)); }
+  .meter[data-s="warning"] .fill { background: var(--warning); }
+  .meter[data-s="serious"] .fill { background: var(--serious); }
+  .meter[data-s="critical"] .fill { background: var(--critical); }
+  .meter { filter: drop-shadow(0 0 4px rgba(79, 216, 255, .25)); }
+  .meter .val { color: #fff; font-weight: 500; }
+  body[data-mode="foot"] #card-vitals .meter .track { height: 13px; border-radius: 0; }
+  .flag { border-radius: 0; letter-spacing: .04em; }
+
+  .face { border-radius: 0; border-color: var(--border); background: rgba(79, 216, 255, .05);
+          clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  .face .bar { height: 3px; box-shadow: 0 0 6px var(--accent-glow); }
+  .face.center { background: none; clip-path: none; }
+  .face.center .v { font-size: 26px; font-weight: 300; color: #fff; text-shadow: 0 0 14px var(--accent-glow); }
+
+  .ann div { border-radius: 0; background: rgba(0, 0, 0, .25); }
+  .ann .nominal { border-color: rgba(62, 224, 143, .5); box-shadow: inset 0 0 10px rgba(62, 224, 143, .12); }
+  .ann .nominal b { color: var(--good); text-shadow: 0 0 6px rgba(62, 224, 143, .6); }
+  .ann .minor { box-shadow: 0 0 12px rgba(255, 194, 61, .5); }
+  .ann .major { box-shadow: 0 0 14px rgba(255, 77, 94, .6); }
+
+  .chip { border-radius: 2px; }
+  .chip.on { border-color: rgba(79, 216, 255, .6); background: rgba(79, 216, 255, .12); }
+  .chip.on::before { content: "◆ "; color: var(--accent); }
+  .chip.off::before { content: "◇ "; }
+
+  .chart .line { stroke: var(--accent); filter: drop-shadow(0 0 4px var(--accent-glow)); }
+  .chart .area { fill: url(#area-grad); stroke: none; }
+  .chart .dot { fill: var(--accent); stroke: #02070b; }
+  .tip { border-radius: 0; background: rgba(4, 20, 30, .95); border-color: var(--accent); box-shadow: 0 0 12px rgba(79, 216, 255, .3); }
+
+  .c-title { color: #fff; font-weight: 500; letter-spacing: .02em; }
+  .c-obj { border-left-color: var(--accent); background: linear-gradient(90deg, rgba(79, 216, 255, .14), rgba(79, 216, 255, .03));
+           border-radius: 0; }
+  .c-wiki .desc { border-radius: 0; background: rgba(0, 0, 0, .35); border-color: var(--grid); }
+  .c-wiki a { color: var(--accent); }
+  .log li { border-bottom-color: var(--grid); }
+  .log li time { color: var(--accent); opacity: .8; }
+  footer { color: var(--ink-2); letter-spacing: .04em; }
+  .res { font-size: 13px; }
+  .res .note { color: var(--ink-2); }
+  .res-group { margin-bottom: 14px; }
+  .res-h { display: flex; justify-content: space-between; align-items: baseline; color: var(--accent); text-transform: uppercase;
+           letter-spacing: .1em; font-size: 11px; border-bottom: 1px solid var(--grid); padding-bottom: 4px; margin-bottom: 6px; }
+  .res-h span:last-child { color: var(--ink-2); text-transform: none; letter-spacing: .02em; }
+  .res-row { display: grid; grid-template-columns: minmax(80px, 1.3fr) auto 1fr 46px; gap: 4px 10px; align-items: center; padding: 3px 0; }
+  .res-name { color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res-name small { display: block; color: var(--ink-2); font-weight: 400; font-size: 11px; }
+  .tier { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border: 1px solid var(--grid); color: var(--ink-2); }
+  .tier.rare { color: var(--ink); border-color: var(--border); }
+  .tier.epic, .tier.legendary { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px rgba(79, 216, 255, .3); }
+  .res-bar { height: 7px; background: rgba(79, 216, 255, .1);
+             -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); }
+  .res-bar i { display: block; height: 100%; background: linear-gradient(90deg, rgba(79, 216, 255, .5), var(--accent)); }
+  .res-pct { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+  .res-src { color: var(--ink-2); font-size: 11px; margin-top: 4px; }
+  .res-src a { color: var(--accent); }
+  .pw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .pw { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: rgba(0, 0, 0, .3);
+        border: 1px solid var(--border); color: var(--ink-2); font: inherit; cursor: pointer; text-align: left;
+        clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); transition: background .15s; }
+  .pw .ico { width: 26px; height: 26px; }
+  .pw b { display: block; color: #fff; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
+  .pw .st { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-top: 2px; }
+  .pw:hover { border-color: var(--accent); background: rgba(79, 216, 255, .08); }
+  .pw.on { border-color: var(--accent); background: rgba(79, 216, 255, .15); color: var(--accent);
+           box-shadow: inset 0 0 18px rgba(79, 216, 255, .18); }
+  .pw.on .st::before { content: "◆ "; }
+  .pw.off .st::before { content: "◇ "; }
+  .pw.pending { opacity: .55; cursor: progress; }
+  .pw[hidden] { display: none; }
+  .pw-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pw.small { padding: 6px 12px; flex: 1 1 auto; justify-content: center; text-align: center; }
+  .pw.small b { font-size: 11px; }
+  .pw.small .st { font-size: 10px; }
+  .pw.small .ico { width: 18px; height: 18px; flex: 0 0 18px; }
+  .pw.small { gap: 7px; text-align: left; }
+  /* landing/takeoff clearance: its own full-width row */
+  .pw.wide { flex: 1 1 100%; padding: 10px 14px; gap: 12px; }
+  .pw.wide .ico { width: 24px; height: 24px; flex-basis: 24px; }
+  .pw.wide b { font-size: 12.5px; }
+  /* power budget: one block per power segment of the power plant */
+  .pb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .pb[hidden] { display: none; }
+  .pb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .pb-head b { font-size: 22px; color: var(--accent); font-weight: 600; }
+  .pb-head small { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .pb-row { display: grid; grid-template-columns: 112px 1fr 64px 30px; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; }
+  .pb-row.off { opacity: .4; }
+  .pb-segs { height: 9px; background-color: rgba(79, 216, 255, .07); position: relative; }
+  .pb-segs i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(79, 216, 255, .55), var(--accent)); }
+  .pb-segs::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                    background: repeating-linear-gradient(90deg, transparent 0 calc(var(--seg) - 2px), var(--surface) calc(var(--seg) - 2px) var(--seg)); }
+  .pb-val { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .pb-st { font-size: 10px; color: var(--ink-2); text-transform: uppercase; }
+  .pb-total { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+  .pb-total b { color: var(--ink); }
+  .pb-total .over { color: var(--warning); }
+  .lo { margin-top: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+  .lo summary { cursor: pointer; color: var(--accent); letter-spacing: .04em; }
+  .lo summary span { color: var(--ink); font-weight: 600; }
+  .lo-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+  .lo-row label { color: var(--ink-2); }
+  .lo-row select { width: 100%; background: #04121b; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
+                   padding: 4px 6px; font: inherit; }
+  .lo-row select.changed { border-color: var(--accent); }
+  .lo-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 2px; color: var(--ink-2); font-size: 11px; }
+  .lo-foot button { background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
+  .pb-src { margin-top: 6px; font-size: 10.5px; color: var(--ink-2); line-height: 1.4; }
+  .pw-msg { margin: 8px 0 0; min-height: 1.2em; font-size: 12px; color: var(--ink-2); }
+  .pw-msg.ok { color: var(--good); }
+  .pw-msg.err { color: var(--warning); }
+  .steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.8; color: var(--ink-2); }
+  .steps b { color: var(--ink); font-weight: 500; }
+  #pass-form { display: flex; gap: 10px; flex-wrap: wrap; }
+  #pass-input { flex: 1 1 260px; background: rgba(0, 0, 0, .35); border: 1px solid var(--border); color: #fff;
+                font: inherit; font-size: 16px; padding: 9px 12px; letter-spacing: .04em; outline: none; }
+  #pass-input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(79, 216, 255, .3); }
+  #pass-form button { background: rgba(79, 216, 255, .15); border: 1px solid var(--accent); color: var(--accent);
+                      font: inherit; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; padding: 9px 22px; cursor: pointer;
+                      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  #pass-form button:hover { background: rgba(79, 216, 255, .28); }
+  .pass-msg { margin: 10px 0 0; color: var(--ink-2); min-height: 1.2em; }
+  .pass-msg.err { color: var(--critical); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Own line icons (not game artwork) -->
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M12 7.5 16.5 10v5L12 17.5 7.5 15v-5z"/><path d="M12 2.5v5M21 7.5 16.5 10M3 7.5 7.5 10"/></symbol>
+  <symbol id="i-planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/><ellipse cx="12" cy="12" rx="10" ry="3.2" transform="rotate(-22 12 12)"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="M12 2.5 15 11l5.5 4.5-1 2L15 16l-1 4.5h-4L9 16l-4.5 1.5-1-2L9 11z"/><path d="M12 7v6"/></symbol>
+  <symbol id="i-rover" viewBox="0 0 24 24"><path d="M3 15V11l2.5-4h9l3 4H21v4z"/><path d="M8 7v4M14 7v4M3 11h18"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M6 21v-5.5A4.5 4.5 0 0 1 10.5 11h3a4.5 4.5 0 0 1 4.5 4.5V21"/><path d="M9.5 21v-4M14.5 21v-4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15"/><path d="M3.5 9h17M7 13h6M7 16h9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5 20 5.5v6c0 4.8-3.4 8.6-8 10-4.6-1.4-8-5.2-8-10v-6z"/><path d="M12 7v10M8 10.5h8"/></symbol>
+  <symbol id="i-vitals" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2-5 3.5 10 2.5-7 1.5 2h5.5"/><path d="M12 21s-8.5-4.5-8.5-11"/><path d="M20.5 10c0 2.3-1 4.4-2.6 6.2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20.5h18M3 3.5v17"/><path d="M6 16l4-5 3.5 3 6-8"/><path d="M16 6h3.5v3.5"/></symbol>
+  <symbol id="i-quantum" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/><path d="M12 7a5 5 0 1 1-5 5"/><path d="M2 8.5l1.5 3.5L7 10.5"/></symbol>
+  <symbol id="i-systems" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/><rect x="10" y="10" width="4" height="4"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+  <symbol id="i-weapons" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></symbol>
+  <symbol id="i-contract" viewBox="0 0 24 24"><path d="M6 2.5h9l4 4v15H6z"/><path d="M15 2.5v4h4"/><path d="M9 11h7M9 14.5h7M9 18h4"/></symbol>
+  <symbol id="i-ore" viewBox="0 0 24 24"><path d="M12 2.5 18.5 8 16 20.5H8L5.5 8z"/><path d="M5.5 8h13M12 2.5 9.5 8 12 20.5 14.5 8z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 5.8a8 8 0 1 0 10 0"/></symbol>
+  <symbol id="i-thrust" viewBox="0 0 24 24"><path d="M8 3h8l-1 6H9z"/><path d="M9 9 7 13h10l-2-4"/><path d="M9.5 15.5 12 21l2.5-5.5M7 15l-1 3M17 15l1 3"/></symbol>
+  <symbol id="i-events" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2.5"/><path d="M12 1.5v1.5M22.5 12H21"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3.5 20.5 20.5 3.5"/><path d="M3.5 13a9.5 9.5 0 0 1 7.5 7.5"/><path d="M3.5 7.5a15 15 0 0 1 13 13"/><circle cx="3.8" cy="20.2" r="1"/></symbol>
+  <symbol id="i-laser" viewBox="0 0 24 24"><rect x="2.5" y="9" width="7" height="6"/><path d="M9.5 12h11"/><path d="M17 8.5l3.5 3.5-3.5 3.5"/></symbol>
+  <symbol id="i-module" viewBox="0 0 24 24"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-jettison" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="8"/><path d="M12 11.5v9M8.5 17l3.5 3.5 3.5-3.5"/></symbol>
+  <symbol id="i-ready" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><path d="M3.5 8h5a4 4 0 0 1 0 8h-5z"/><path d="M15 8.5l5.5-2M15 12h6M15 15.5l5.5 2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M5 3.5h14M12 3.5v8l-3.5 4"/><circle cx="8" cy="18" r="3"/><circle cx="8" cy="18" r=".8"/></symbol>
+  <symbol id="i-vtol" viewBox="0 0 24 24"><path d="M12 6v12M8.5 9.5 12 6l3.5 3.5M8.5 14.5 12 18l3.5-3.5"/><path d="M3.5 3h17M3.5 21h17"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21.5V2.5h12v19"/><path d="M3.5 21.5h17"/><path d="M12 2.5v19"/><path d="M9.5 12h0.01M14.5 12h0.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
+  <symbol id="i-atc" viewBox="0 0 24 24"><path d="M9.5 21.5 10.5 11h3l1 10.5M6 21.5h12"/><path d="M7 11h10l-1.5-4h-7z"/><path d="M12 7V4"/><path d="M8 3.8a6 6 0 0 0-2.2 2.4M16 3.8a6 6 0 0 1 2.2 2.4"/></symbol>
+  <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.4"/><path d="M12 12l6-6"/><path d="M5 12a7 7 0 1 0 7-7"/><path d="M8.5 12a3.5 3.5 0 1 0 3.5-3.5"/></symbol>
+</svg>
+<header>
+  <h1><svg class="ico"><use href="#i-logo"/></svg>SC Telemetrie</h1>
+  <span class="pill" id="conn" data-s="none"><span class="dot"></span><span id="conn-text">Starte …</span></span>
+  <span id="mode" title="Ansicht wechselt automatisch"><svg class="ico"><use id="mode-ico" href="#i-menu"/></svg><span id="mode-text">—</span></span>
+  <span id="conn-detail"></span>
+  <span class="spacer"></span>
+  <div class="hdr-item"><span class="k">Pilot</span><span class="v" data-k="player">—</span></div>
+  <div class="hdr-item"><span class="k">Ort</span><span class="v" data-k="location">—</span></div>
+  <div class="hdr-item"><span class="k">Zone</span><span class="v"><span data-k="zone">—</span><span class="flag" data-k="zone-flag"></span></span></div>
+  <div class="hdr-item"><span class="k">aUEC</span><span class="v" data-k="uec">—</span></div>
+  <div class="hdr-item"><span class="k">CrimeStat</span><span class="v"><span data-k="crime">—</span><span class="flag" data-k="crime-flag"></span></span></div>
+  <div class="lang" role="group" aria-label="Sprache / Language">
+    <button type="button" data-lang="de" title="Deutsch"><svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></button>
+    <button type="button" data-lang="en" title="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-c"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#uk-c)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- Passphrase entry: shown while the bridge has none or the game rejects it -->
+  <section class="card wide" id="card-pass" hidden style="order:-2">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-systems"/></svg>Mit Star Citizen verbinden</span></h2>
+    <ol class="steps">
+      <li data-en="In game: &lt;b&gt;Options → Comms, FOIP, VR &amp;amp; Head Tracking&lt;/b&gt;">Im Spiel: <b>Options → Comms, FOIP, VR &amp; Head Tracking</b></li>
+      <li data-en="Set &lt;b&gt;Game Telemetry&lt;/b&gt; to &lt;b&gt;Yes&lt;/b&gt;"><b>Game Telemetry</b> auf <b>Yes</b> stellen</li>
+      <li data-en="Enter the &lt;b&gt;passphrase&lt;/b&gt; shown there">Die dort angezeigte <b>Passphrase</b> hier eintragen</li>
+    </ol>
+    <form id="pass-form" autocomplete="off">
+      <input id="pass-input" type="text" spellcheck="false" maxlength="128" placeholder="z. B. alpha-bravo-charlie" required>
+      <button type="submit">Verbinden</button>
+    </form>
+    <p class="pass-msg" id="pass-msg"></p>
+  </section>
+  <!-- Location (on foot) -->
+  <section class="card" id="card-location" data-layout="foot:2 idle:1">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-planet"/></svg>Standort</span> <span class="sub" data-k="loc-zone">—</span></h2>
+    <p class="absent-note">Kein lokaler Spieler.</p>
+    <div class="body">
+      <p class="path"><b data-k="loc-local">—</b><span data-k="loc-path">—</span></p>
+      <a class="faction" id="faction" target="_blank" rel="noopener noreferrer" hidden>
+        <span class="faction-img"><img alt="" referrerpolicy="no-referrer"></span>
+        <span class="faction-txt"><small>Jurisdiktion</small><b></b><em>Bild: starcitizen.tools</em></span>
+      </a>
+      <dl class="kv">
+        <dt class="juris-row">Jurisdiktion</dt><dd class="juris-row" data-k="loc-juris">—</dd>
+        <dt>Bewegung</dt><dd data-k="loc-loco">—</dd>
+        <dt>aUEC</dt><dd data-k="loc-uec">—</dd>
+        <dt>CrimeStat</dt><dd data-k="loc-crime">—</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Flight -->
+  <section class="card" id="card-flight" data-layout="flight:1 vehicle:1 mining:3">
+    <h2><span class="ttl"><svg class="ico"><use id="flight-ico" href="#i-ship"/></svg><span data-k="flight-title">Flug</span></span> <span class="sub" data-k="ship">—</span></h2>
+    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
+    <div class="body">
+      <figure class="veh-img" id="veh-img" hidden><img alt="" referrerpolicy="no-referrer"><figcaption><a target="_blank" rel="noopener noreferrer">Bild: starcitizen.tools</a></figcaption></figure>
+      <div class="hero"><span class="num" data-k="speed">—</span><button type="button" class="unit" id="speed-unit" data-k="speed-unit" title="Einheit umschalten: km/h ↔ m/s">km/h</button></div>
+      <div class="stats">
+        <div class="stat" data-modes="flight mining"><div class="k">Höhe</div><div class="v" data-k="alt">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">Radarhöhe</div><div class="v" data-k="ralt">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">Steigrate</div><div class="v" data-k="vsi">—</div></div>
+        <div class="stat"><div class="k">Kurs</div><div class="v" data-k="heading">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">G-Last</div><div class="v" data-k="g">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">G-Spitze</div><div class="v" data-k="gmax">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">Modus</div><div class="v" data-k="mode">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">Fahrwerk</div><div class="v" data-k="gear">—</div></div>
+        <div class="stat" data-modes="flight mining"><div class="k">Status</div><div class="v" data-k="landed">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Licht</div><div class="v" data-k="lights">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Türen</div><div class="v" data-k="doors">—</div></div>
+        <div class="stat" data-modes="vehicle"><div class="k">Rumpf</div><div class="v" data-k="hull-short">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Power management: buttons trigger game actions (TriggerGameAction) -->
+  <section class="card" id="card-power" data-layout="flight:2 vehicle:2 mining:4">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-power"/></svg>Energie &amp; Steuerung</span> <span class="sub" data-k="pw-note"></span></h2>
+    <p class="absent-note">Nicht an einer Fahrzeugsteuerung.</p>
+    <div class="body">
+      <div class="pw-grid" id="pw-grid"></div>
+      <div class="pw-row" id="pw-row"></div>
+      <p class="pw-msg" id="pw-msg"></p>
+      <div class="pb" id="pw-budget" hidden>
+        <div id="pb-view"></div>
+        <details class="lo" id="pb-edit">
+          <summary>Ausstattung <span data-k="pb-lo-state">Serie</span> – bearbeiten</summary>
+          <div id="pb-slots"></div>
+          <div class="lo-foot"><span>Wird pro Schiff in diesem Browser gespeichert.</span><button type="button" id="pb-reset">Auf Serie zurücksetzen</button></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Integrity -->
+  <section class="card" id="card-integrity" data-layout="flight:2 vehicle:2 mining:5">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-shield"/></svg><span data-k="integrity-title">Schilde &amp; Rumpf</span></span></h2>
+    <p class="absent-note">Keine Schiffsdaten.</p>
+    <div class="body">
+      <div class="shields" id="shield-box">
+        <div class="face" id="f-front"><div class="k">Vorne</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-left"><div class="k">Links</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face center" id="f-total"><div class="k" data-k="shield-total-k">Schilde gesamt</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-right"><div class="k">Rechts</div><div class="v">—</div><div class="bar"></div></div>
+        <div class="face" id="f-back"><div class="k">Hinten</div><div class="v">—</div><div class="bar"></div></div>
+      </div>
+      <div class="meter" id="m-hull"><div class="row"><span class="lbl">Rumpf<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-h2"><div class="row"><span class="lbl" data-k="fuel-label">Wasserstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-qf" data-modes="flight mining"><div class="row"><span class="lbl">Quantum-Treibstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-boost"><div class="row"><span class="lbl">Boost-Reserve<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    </div>
+  </section>
+
+  <!-- Vitals -->
+  <section class="card" id="card-vitals" data-layout="foot:1 flight:3 vehicle:3 mining:6">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-vitals"/></svg>Vitalwerte</span> <span class="sub" data-k="locomotion">—</span></h2>
+    <p class="absent-note">Kein lokaler Spieler.</p>
+    <div class="body">
+      <div class="vit-a">
+      <div class="meter" id="m-health"><div class="row"><span class="lbl">Gesundheit<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-oxygen"><div class="row"><span class="lbl">Sauerstoff<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-hunger"><div class="row"><span class="lbl">Hunger<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-thirst"><div class="row"><span class="lbl">Durst<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      </div>
+      <div class="vit-b">
+      <div class="stats">
+        <div class="stat"><div class="k">Körpertemp.</div><div class="v"><span data-k="btemp">—</span><span class="flag" data-k="btemp-flag"></span></div></div>
+        <div class="stat"><div class="k">Puls</div><div class="v" data-k="hr">—</div></div>
+        <div class="stat"><div class="k">Zustand</div><div class="v" data-k="intox">—</div></div>
+        <div class="stat"><div class="k">Schwerkraft</div><div class="v" data-k="grav">—</div></div>
+        <div class="stat"><div class="k">Druck</div><div class="v" data-k="press">—</div></div>
+        <div class="stat"><div class="k">Rolle</div><div class="v" data-k="role">—</div></div>
+      </div>
+      <div class="section-k">Umgebung</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Außentemp.</div><div class="v"><span data-k="ext">—</span><span class="flag" data-k="ext-flag"></span></div></div>
+        <div class="stat"><div class="k">Strahlung</div><div class="v"><span data-k="rad">—</span><span class="flag" data-k="rad-flag"></span></div></div>
+        <div class="stat"><div class="k">Atmosphäre</div><div class="v"><span data-k="breath">—</span><span class="flag" data-k="breath-flag"></span></div></div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Speed trend -->
+  <section class="card wide" id="card-chart" data-layout="flight:4 vehicle:4">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-chart"/></svg>Geschwindigkeit – letzte 60 s</span> <span class="sub" data-k="chart-max"></span></h2>
+    <div class="chart" id="chart">
+      <svg id="chart-svg" role="img" aria-label="Geschwindigkeit der letzten 60 Sekunden"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+
+  <!-- Quantum -->
+  <section class="card" id="card-qt" data-layout="flight:5">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-quantum"/></svg>Quantum-Antrieb</span> <span class="sub" data-k="qt-state">—</span></h2>
+    <p class="absent-note">Kein Quantum-Antrieb verfügbar.</p>
+    <div class="body">
+      <dl class="kv">
+        <dt>Ziel</dt><dd data-k="qt-dest">—</dd>
+        <dt>Ankunft in</dt><dd data-k="qt-eta">—</dd>
+        <dt>Restdistanz</dt><dd data-k="qt-dist">—</dd>
+      </dl>
+      <div style="height:10px"></div>
+      <div class="meter" id="m-qspool"><div class="row"><span class="lbl">Spool<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <div class="meter" id="m-qcal"><div class="row"><span class="lbl">Kalibrierung<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+    </div>
+  </section>
+
+  <!-- Systems -->
+  <section class="card" id="card-sys" data-layout="flight:6 vehicle:5">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-systems"/></svg>Systeme</span></h2>
+    <p class="absent-note">Keine Schiffsdaten.</p>
+    <div class="body">
+      <div class="ann" id="ann"></div>
+      <div class="section-k">Energie</div>
+      <div class="chips" id="power"></div>
+      <div data-modes="flight mining"><div class="section-k">Flugassistenz (IFCS)</div>
+      <div class="chips" id="ifcs"></div></div>
+    </div>
+  </section>
+
+  <!-- Weapons + contract -->
+  <section class="card" id="card-wpn" data-layout="flight:7? vehicle:6? foot:6?">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-weapons"/></svg>Waffen</span> <span class="sub" data-k="preset">—</span></h2>
+    <p class="absent-note">Keine Waffensteuerung.</p>
+    <div class="body">
+      <div class="stats">
+        <div class="stat"><div class="k">Feuerbereit</div><div class="v" data-k="wready">—</div></div>
+        <div class="stat"><div class="k">Täuschkörper</div><div class="v" data-k="decoy">—</div></div>
+        <div class="stat"><div class="k">Störsender</div><div class="v" data-k="noise">—</div></div>
+      </div>
+      <div class="wl" id="wpn-list"></div>
+    </div>
+  </section>
+
+  <section class="card" id="card-contract" data-layout="foot:4 flight:8 vehicle:7 mining:7">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-contract"/></svg>Auftrag</span> <span class="sub" data-k="c-progress"></span></h2>
+    <p class="absent-note">Kein verfolgter Auftrag.</p>
+    <div class="c-nav" id="c-nav" hidden>
+      <button type="button" id="c-prev" title="Neuerer Auftrag">‹</button>
+      <span class="c-pos" data-k="c-pos"></span>
+      <button type="button" id="c-next" title="Älterer Auftrag">›</button>
+      <span class="c-state" id="c-state" data-k="c-state"></span>
+      <button type="button" id="c-del" class="c-del" title="Aus der Liste entfernen" hidden>✕</button>
+    </div>
+    <div class="c-list" id="c-list" hidden></div>
+    <div class="body">
+      <p class="c-hint" id="c-hint" data-k="c-hint" hidden></p>
+      <p class="c-title" data-k="c-title">—</p>
+      <div class="c-tags" id="c-tags"></div>
+      <p class="c-giver" data-k="c-giver"></p>
+      <div class="c-obj"><span class="k">Aktuelles Ziel</span><span data-k="c-obj">—</span></div>
+      <ul class="c-objs" id="c-objs" hidden></ul>
+      <div class="meter" id="m-cprog"><div class="row"><span class="lbl">Ziele erledigt<span class="flag"></span></span><span class="val">—</span></div><div class="track"><div class="fill"></div></div></div>
+      <dl class="kv">
+        <dt>Endet</dt><dd data-k="c-ends">—</dd>
+      </dl>
+      <div class="c-wiki" id="c-wiki" hidden></div>
+    </div>
+  </section>
+
+  <!-- Mining: operator modes, scan and laser controls, signature calculator -->
+  <section class="card" id="card-mining" data-layout="mining:1 flight:3? vehicle:3? foot:3?">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Abbau</span> <span class="sub" data-k="mine-mode"></span></h2>
+    <div class="body">
+      <div class="mine-row" id="mine-modes"></div>
+      <div class="mine-row" id="mine-scan"></div>
+      <div class="mine-row" id="mine-laser"></div>
+      <p class="pw-msg" id="mine-msg"></p>
+      <div class="sig">
+        <div class="sig-head">
+          <label class="section-k" for="sig-input">Signatur-Rechner</label>
+          <label class="sig-auto" title="Liest beim Scannen die RS-Zahl und das Scan-Ergebnis (Masse, Widerstand, Instabilität) vom Bildschirm (Windows-Texterkennung). Nur wenn Star Citizen im Vordergrund ist und du in einem Fahrzeug sitzt; das Bild wird nicht gespeichert oder verschickt.">
+            <input type="checkbox" id="sig-auto"> <span>Auto-Lesen</span></label>
+        </div>
+        <p class="sig-ocr" id="sig-ocr" data-k="sig-ocr" hidden></p>
+        <div class="rock" id="rock" hidden></div>
+        <div class="sig-in">
+          <input id="sig-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Signatur vom Radar, z. B. 7770">
+          <button type="button" id="sig-clear" title="Leeren">✕</button>
+        </div>
+        <div class="sig-out" id="sig-out"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="card-res" data-layout="foot:3 flight:10 vehicle:9 mining:2">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-ore"/></svg>Rohstoffe</span> <span class="sub" data-k="res-loc"></span></h2>
+    <div class="res" id="res-body"><div class="note">—</div></div>
+  </section>
+
+  <section class="card" id="card-events" data-layout="foot:5 flight:9 vehicle:8 idle:2 mining:8">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-events"/></svg>Ereignisse</span></h2>
+    <ul class="log" id="log"><li class="empty">Noch keine Ereignisse.</li></ul>
+  </section>
+</main>
+
+<footer>
+  <span>Frame <b data-k="seq">—</b></span>
+  <span>Spiel: <b data-k="gstate">—</b></span>
+  <span data-k="perf"></span>
+  <span>Daten: offizielle Star Citizen Telemetry API (Schema sc.game.telemetry.v1)</span>
+  <button type="button" id="layout-reset" class="layout-reset" hidden>Kachel-Anordnung zurücksetzen</button>
+</footer>
+
+<script>
+// ------------------------------------------------------------- language
+// The page is written in German. For English a translation layer rewrites every text node and
+// tooltip: whole texts through EXACT, texts with numbers or names through PHRASES (whole words).
+// A MutationObserver keeps up with what render() writes; switching languages reloads the page.
+const LANG = (() => {
+  const saved = localStorage.getItem("sc-lang");
+  if (saved === "de" || saved === "en") return saved;
+  return (navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en";
+})();
+const LOCALE = LANG === "en" ? "en-GB" : "de-DE";
+const t = (deText, enText) => (LANG === "en" ? enText : deText);
+const EXACT = {
+  // header, footer, connection
+  "SC Telemetrie": "SC Telemetry", "Starte …": "Starting …", "Ansicht wechselt automatisch": "View switches automatically",
+  "Ort": "Location", "Spiel:": "Game:", "Daten: offizielle Star Citizen Telemetry API (Schema sc.game.telemetry.v1)":
+  "Data: official Star Citizen Telemetry API (schema sc.game.telemetry.v1)",
+  "Verbunden": "Connected", "Verbinde …": "Connecting …", "Warte auf Spiel": "Waiting for game", "Passphrase falsch": "Wrong passphrase",
+  "Passphrase fehlt": "Passphrase missing", "Fehler": "Error", "Bridge offline": "Bridge offline", "Keine Daten": "No data",
+  "Hauptmenü": "Main menu", "Lädt": "Loading", "Im Spiel": "In game", "Menü offen": "Menu open", "Menü": "Menu",
+  "Seit über 2 s kein Frame.": "No frame for over 2 s.", "bridge.py läuft nicht – neu verbinden …": "bridge.py is not running – reconnecting …",
+  // passphrase card
+  "Mit Star Citizen verbinden": "Connect to Star Citizen", "Im Spiel:": "In game:", "Verbinden": "Connect",
+  "z. B. alpha-bravo-charlie": "e.g. alpha-bravo-charlie", "Gespeichert – verbinde …": "Saved – connecting …",
+  "Nur am PC mit dem Spiel möglich.": "Only possible on the PC running the game.", "Ungültige Passphrase.": "Invalid passphrase.",
+  // modes
+  "Zu Fuß": "On foot", "zu Fuß": "on foot", "Im Flug": "In flight", "Im Fahrzeug": "In vehicle", "Fahrzeug": "Vehicle",
+  "Mitfahrer": "Passenger", "Gelandet": "Landed", "Quantum-Sprung": "Quantum jump", "sitzend": "seated",
+  "Schütze": "Gunner", "Crew": "Crew",
+  // location
+  "Standort": "Location", "Kein lokaler Spieler.": "No local player.", "Jurisdiktion": "Jurisdiction", "Bewegung": "Movement",
+  "Waffenstillstand": "Armistice", "Waffenstillstandszone": "Armistice zone", "Offen": "Open", "▲ gesucht": "▲ wanted",
+  "Bild: starcitizen.tools": "Image: starcitizen.tools",
+  // flight
+  "Flug": "Flight", "Nicht an einer Fahrzeugsteuerung.": "Not at vehicle controls.", "Höhe": "Altitude", "Radarhöhe": "Radar alt.",
+  "Steigrate": "Climb rate", "Kurs": "Heading", "G-Last": "G-load", "G-Spitze": "G-peak", "Modus": "Mode", "Fahrwerk": "Landing gear",
+  "Status": "Status", "eingefahren": "retracted", "ausgefahren": "deployed", "fährt aus": "deploying", "fährt ein": "retracting",
+  "in der Luft": "airborne", "gelandet": "landed", "Mio. m/s": "M m/s",
+  "Einheit umschalten: km/h ↔ m/s": "Switch unit: km/h ↔ m/s", "Moduswechsel läuft": "Switching mode", "Mio. km/h": "M km/h",
+  // integrity
+  "Schilde & Rumpf": "Shields & hull", "Rumpf": "Hull", "Keine Schiffsdaten.": "No ship data.", "Vorne": "Front", "Links": "Left",
+  "Schilde gesamt": "Shields total", "Rundumschild": "Bubble shield", "Rechts": "Right", "Hinten": "Rear", "Wasserstoff": "Hydrogen", "Quantum-Treibstoff": "Quantum fuel",
+  "Boost-Reserve": "Boost reserve", "Treibstoff": "Fuel",
+  // vitals
+  "Vitalwerte": "Vitals", "Gesundheit": "Health", "Sauerstoff": "Oxygen", "Hunger": "Hunger", "Durst": "Thirst",
+  "Körpertemp.": "Body temp.", "Puls": "Pulse", "Zustand": "Condition", "Schwerkraft": "Gravity", "Druck": "Pressure", "Rolle": "Role",
+  "Umgebung": "Environment", "Außentemp.": "Outside temp.", "Strahlung": "Radiation", "Atmosphäre": "Atmosphere",
+  "nüchtern": "sober", "Überdosis": "overdose", "atembar": "breathable", "nicht atembar": "not breathable",
+  "▲ kalt": "▲ cold", "▲ heiß": "▲ hot", "▲ Helm": "▲ helmet", "▲ Warnung": "▲ Warning", "◆ Gefahr": "◆ Danger", "✖ Kritisch": "✖ Critical",
+  // chart
+  "Geschwindigkeit – letzte 60 s": "Speed – last 60 s", "Geschwindigkeit der letzten 60 Sekunden": "Speed over the last 60 seconds",
+  "jetzt": "now", "Spitze": "Peak",
+  // quantum
+  "Quantum-Antrieb": "Quantum drive", "Kein Quantum-Antrieb verfügbar.": "No quantum drive available.", "Ziel": "Destination",
+  "Ankunft in": "Arrival in", "Restdistanz": "Distance left", "Kalibrierung": "Calibration", "Bereit": "Ready", "Ausrichten": "Aligning",
+  "Im Sprung": "Jumping", "Abkühlen": "Cooling down",
+  // systems
+  "Systeme": "Systems", "Energie": "Power", "Flugassistenz (IFCS)": "Flight assists (IFCS)", "Warnung": "Warning", "Alarm": "Alarm",
+  "Kraftwerk": "Power plant", "Triebwerke": "Engines", "Waffen": "Weapons", "Kühler": "Coolers", "Lebenserhaltung": "Life support",
+  "Sensoren": "Sensors", "Schildgen.": "Shield gen.", "Schildemitter": "Shield emitters", "Stabilität": "Stability",
+  "nicht verfügbar": "not available",
+  // weapons
+  "Keine Waffensteuerung.": "No weapon controls.", "Feuerbereit": "Ready to fire", "Täuschkörper": "Decoys", "Störsender": "Noise",
+  "Unbekannte Waffe": "Unknown weapon", "bereit": "ready", "nicht bereit": "not ready", "kein Strom": "no power",
+  "In der aktiven Waffengruppe": "In the active weapon group", "Nicht in der aktiven Waffengruppe": "Not in the active weapon group",
+  "Alle Waffen": "All weapons",
+  // contract
+  "Auftrag": "Contract", "Kein verfolgter Auftrag.": "No tracked contract.",
+  "Neuerer Auftrag": "Newer contract", "Hier ablegen": "Drop here", "Auto-Lesen": "Auto-read",
+  "Liest beim Scannen die RS-Zahl und das Scan-Ergebnis (Masse, Widerstand, Instabilität) vom Bildschirm (Windows-Texterkennung). Nur wenn Star Citizen im Vordergrund ist und du in einem Fahrzeug sitzt; das Bild wird nicht gespeichert oder verschickt.":
+  "Reads the RS number and the scan results (mass, resistance, instability) off the screen while you scan (Windows OCR). Only while Star Citizen is in front and you sit in a vehicle; the picture is never saved or sent.", "Älterer Auftrag": "Older contract", "Aus der Liste entfernen": "Remove from the list", "Aktuelles Ziel": "Current objective",
+  "Ziele erledigt": "Objectives done", "Endet": "Ends", "kein Zeitlimit": "no time limit", "Suche Missionsbeschreibung im Wiki …":
+  "Looking up the mission in the wiki …", "Wiki nicht erreichbar.": "Wiki not reachable.", "Im Wiki öffnen ↗": "Open in wiki ↗",
+  // resources
+  "Rohstoffe": "Resources", "Kein Standort.": "No location.", "Lade Rohstoffdaten …": "Loading resource data …",
+  "Schiffsabbau": "Ship mining", "Fahrzeugabbau (ROC)": "Vehicle mining (ROC)", "Handabbau (FPS)": "Hand mining (FPS)",
+  "gewöhnlich": "common", "ungewöhnlich": "uncommon", "selten": "rare", "episch": "epic", "legendär": "legendary",
+  "Mond": "Moon", "Asteroidenfeld": "Asteroid field", "Außenposten": "Outpost", "Häufigkeit innerhalb dieser Abbauart": "Frequency within this mining type",
+  "Anteil dieser Vorkommen an allen Vorkommen hier": "Share of these deposits among all deposits here",
+  // events
+  "Ereignisse": "Events", "Noch keine Ereignisse.": "No events yet.", "Gespawnt": "Spawned", "Gestorben": "Died",
+  "Sitz eingenommen": "Took a seat", "Sitz verlassen": "Left the seat", "Niedergeschlagen": "Downed",
+  // power & controls
+  "Energie & Steuerung": "Power & controls", "Gesamt": "Main power", "Schilde": "Shields", "Flugbereit": "Flight ready",
+  "Licht": "Lights", "Türen": "Doors", "Schloss": "Lock", "Ping": "Ping", "Lande-/Startfreigabe": "Landing/takeoff clearance",
+  "bei ATC anfragen": "request from ATC", "an": "on", "aus": "off", "Aus": "Off", "zu": "closed", "offen": "open",
+  "verriegelt": "locked", "auslösen": "trigger", "ein/aus": "on/off", "senden": "send", "sende …": "sending …",
+  "Spiel nicht erreichbar": "Game not reachable", "Bridge nicht erreichbar": "Bridge not reachable",
+  // mining
+  "Abbau": "Mining", "Flugmodus": "Flight mode", "Scanmodus": "Scan mode", "Miningmodus": "Mining mode", "wechseln": "switch",
+  "Scan": "Scan", "Fokus −": "Focus −", "Fokus +": "Focus +", "Stufe": "level", "Lasertyp": "Laser type",
+  "Modul 1": "Module 1", "Modul 2": "Module 2", "Modul 3": "Module 3", "aktivieren": "activate",
+  "Fracht abwerfen": "Jettison cargo", "flüchtige Fracht": "volatile cargo", "Signatur-Rechner": "Signature calculator",
+  "Signatur vom Radar, z. B. 7770": "Signature from the radar, e.g. 7770", "Leeren": "Clear", "Scannen": "Scanning",
+  "Betanken": "Refuelling", "Bergung": "Salvage", "Mining-Laser": "Mining laser",
+  "Für diesen Ort sind keine Rohstoffdaten bekannt.": "No resource data is known for this place.",
+  "Bitte eine Zahl eingeben.": "Please enter a number.", "Kein exakter Treffer – am nächsten liegen:": "No exact match – closest are:",
+  "Ziehen, um die Kachel zu verschieben": "Drag to move the tile", "Kachel-Anordnung zurücksetzen": "Reset tile order",
+  // power budget & loadout
+  "Kraftwerk-Leistung": "Power plant output", "Kraftwerk-Leistung (geschätzt)": "Power plant output (estimated)", "Segmente": "segments",
+  "Ausstattung": "Loadout", "Serie": "stock", "eigene": "custom", "– bearbeiten": "– edit",
+  "Wird pro Schiff in diesem Browser gespeichert.": "Saved per ship in this browser.", "Auf Serie zurücksetzen": "Reset to stock",
+  "Schildgenerator": "Shield generator", "Antrieb": "Drive", "Radar": "Radar", "Traktorstrahl": "Tractor beam",
+  "mehr als das Kraftwerk liefert, im Spiel verteilen": "more than the power plant delivers – distribute in game",
+};
+const PHRASES = {
+  // longer bridge messages (they may follow a control label: "Schilde: ausgeführt")
+  "im Moment nicht verfügbar – Spielfenster aktiv und im Pilotensitz?": "not available right now – game window active and in the pilot seat?",
+  "vom Spiel blockiert (Spielfenster nicht aktiv, Menü, Cutscene …)": "blocked by the game (game window not active, menu, cutscene …)",
+  "ausgeführt": "done", "Aktion unbekannt": "unknown action", "zu schnell – kurz warten": "too fast – wait a moment",
+  "fehlgeschlagen": "failed", "Halten nicht erlaubt": "hold not allowed",
+  "Diese Aktion ist im Dashboard nicht freigegeben.": "This action is not enabled in the dashboard.",
+  "Spiel nicht erreichbar.": "Game not reachable.", "Passphrase falsch.": "Wrong passphrase.",
+  "Im Spiel „Game Telemetry Actions“ einschalten.": "Turn on “Game Telemetry Actions” in the game.",
+  "Steuern nur am PC – oder Bridge mit --remote-actions starten.": "Controls only on the PC – or start the bridge with --remote-actions.",
+  "Passphrase fehlt oder ist falsch (Options → Comms → Game Telemetry).": "Passphrase missing or wrong (Options → Comms → Game Telemetry).",
+  "Zu viele falsche Passphrasen – kurze Sperre.": "Too many wrong passphrases – short lockout.",
+  "Spiel nicht erreichbar – läuft Star Citizen und ist Game Telemetry an?": "Game not reachable – is Star Citizen running with Game Telemetry on?",
+  "Passphrase eingeben, um zu verbinden.": "Enter the passphrase to connect.", "Stream wurde vom Spiel beendet.": "The game closed the stream.",
+  "Ungueltige Passphrase": "Invalid passphrase", "Nur vom eigenen PC aus": "Only from this PC", "Verbinde mit": "Connecting to",
+  // texts around numbers and names
+  "auf starcitizen.tools – Bild © Cloud Imperium Games": "on starcitizen.tools – image © Cloud Imperium Games",
+  "Aus dem Star Citizen Wiki": "From the Star Citizen Wiki", "Mission mit gleichem Titel": "mission with the same title",
+  "Stand": "data", "Gegner": "Enemies", "Belohnung": "Reward", "Ruf": "reputation", "Signatur": "Signature", "Anteil": "Share",
+  "Quelle: Star Citizen Wiki": "Source: Star Citizen Wiki", "Daten von": "data from", "Details ↗": "Details ↗",
+  "sind keine abbaubaren Rohstoffe bekannt (z. B. Stationen, Landezonen – oder der Ort ist neu in diesem Patch).":
+  "has no known mineable resources (e.g. stations, landing zones – or the place is new in this patch).", "Für": "",
+  "Volllast der eingeschalteten Systeme:": "Full load of the powered systems:",
+  "Eigene Ausstattung, Werte laut Star Citizen Wiki": "Custom loadout, figures from the Star Citizen Wiki",
+  "Serienausstattung laut Star Citizen Wiki": "Stock loadout according to the Star Citizen Wiki",
+  "Schild-Modus.": "shield mode.",
+  "Mehrere Kraftwerke liefern im Spiel weniger als ihre Summe – die Leistung ist anteilig geschätzt.":
+  "Several power plants deliver less than their sum in game – the output is estimated proportionally.",
+  "Die aktuelle Verteilung liefert die Telemetrie nicht – einstellen nur im Spiel (Power Management).":
+  "The telemetry does not send the current distribution – adjust it in game (power management).",
+  "ca.": "approx.", "Seg. Bedarf": "seg. draw",
+  "Zahl eingeben, die beim Radar-Ping an einem Vorkommen steht – das Dashboard sagt, welches Erz und wie viele Steine es sein können":
+  "Enter the number the radar ping shows at a deposit – the dashboard tells you which ore and how many rocks it can be",
+  "je Vorkommen": "per deposit", "Abweichung": "deviation", "Daten:": "Data:", "Seg.": "seg.", "Serie:": "Stock:",
+  "Kraftwerk": "Power plant", "Schildgenerator": "Shield generator", "Kühler": "Cooler",
+  "Uhr": "", "noch": "", "abgelaufen": "expired", "gesucht": "wanted", "Spitze": "Peak",
+  "Schilde": "Shields", "Triebwerke": "Engines", "Waffen": "Weapons", "Licht": "Lights", "Türen": "Doors", "Schloss": "Lock",
+  "Fahrwerk": "Landing gear", "Flugbereit": "Flight ready", "Gesamt": "Main power", "Lande-/Startfreigabe": "Landing/takeoff clearance",
+};
+const TR_EXACT = new Map(Object.entries({ ...PHRASES, ...EXACT }));
+const TR_PHRASE = new Map(Object.entries(PHRASES));
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const TR_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...TR_PHRASE.keys()].sort((a, b) => b.length - a.length).map(escRe).join("|")})(?![\\p{L}])`, "gu");
+function trText(s) {
+  const key = s.trim();
+  if (!key) return s;
+  const hit = TR_EXACT.get(key);
+  if (hit !== undefined) return s.replace(key, hit);
+  let out = s.replace(TR_RE, (m) => TR_PHRASE.get(m));
+  if (out === s) return s;
+  out = out.replace(/ {2,}/g, " ").replace(/ ([·,.:])/g, (m, c) => (c === "·" ? m : c));
+  if (s[0] !== " ") out = out.replace(/^ /, "");
+  if (!s.endsWith(" ")) out = out.replace(/ $/, "");
+  return out;
+}
+function trNode(n) {
+  const p = n.parentNode;
+  if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE" || n._tr === n.data) return;
+  const out = trText(n.data);
+  n._tr = out;
+  if (out !== n.data) n.data = out;
+}
+const TR_ATTRS = ["title", "placeholder", "alt"];
+function trAttrs(el) {
+  for (const a of TR_ATTRS) {
+    const v = el.getAttribute?.(a);
+    if (!v || (el._trA && el._trA[a] === v)) continue;
+    const out = trText(v);
+    (el._trA ||= {})[a] = out;
+    if (out !== v) el.setAttribute(a, out);
+  }
+}
+function trTree(root) {
+  if (root.nodeType === 3) { trNode(root); return; }
+  if (root.nodeType !== 1) return;
+  if (root.dataset?.en !== undefined && !root._trEn) { root._trEn = true; root.innerHTML = root.dataset.en; }
+  trAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.nodeType === 3) trNode(n);
+    else {
+      if (n.dataset?.en !== undefined && !n._trEn) { n._trEn = true; n.innerHTML = n.dataset.en; }
+      trAttrs(n);
+    }
+  }
+}
+if (LANG === "en") {
+  document.documentElement.lang = "en";
+  document.title = trText(document.title);
+  trTree(document.body);
+  new MutationObserver((recs) => {
+    for (const r of recs) {
+      if (r.type === "characterData") trNode(r.target);
+      else if (r.type === "attributes") trAttrs(r.target);
+      else r.addedNodes.forEach(trTree);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TR_ATTRS });
+}
+document.querySelectorAll(".lang button").forEach((b) => {
+  b.classList.toggle("active", b.dataset.lang === LANG);
+  b.addEventListener("click", () => {
+    if (b.dataset.lang === LANG) return;
+    localStorage.setItem("sc-lang", b.dataset.lang);
+    location.reload();
+  });
+});
+
+"use strict";
+window.addEventListener("error", (e) => { if (/ResizeObserver loop/.test(e.message)) return; const f = document.querySelector("footer"); const s = document.createElement("span"); s.style.color = "var(--critical)"; s.textContent = "JS-Fehler: " + e.message; f.appendChild(s); });
+// ---------------------------------------------------------------- helpers
+const $ = (sel) => document.querySelector(sel);
+const keyEls = {};
+document.querySelectorAll("[data-k]").forEach((el) => (keyEls[el.dataset.k] = el));
+// Compare against what was last written: the DOM may hold the translated text.
+const set = (k, text) => { const el = keyEls[k]; if (el && el._src !== text) { el._src = text; el.textContent = text; } };
+const setHTML = (k, html) => { const el = keyEls[k]; if (el && el._src !== html) { el._src = html; el.innerHTML = html; } };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// MessageToDict writes NaN/Infinity as strings; int64 may arrive as strings.
+const num = (v) => {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v === "number") return v;
+  if (v === "NaN") return NaN;
+  if (v === "Infinity") return Infinity;
+  if (v === "-Infinity") return -Infinity;
+  const n = Number(v);
+  return Number.isNaN(n) ? undefined : n;
+};
+const ok = (v) => v !== undefined && Number.isFinite(v);
+const de = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0, unit = "") => ok(v) ? `${de(v, d)}${unit ? `<small>${unit}</small>` : ""}` : "—";
+const pct = (r) => ok(r) ? `${de(r * 100, 0)} %` : "—";
+
+function distance(m) {
+  if (!ok(m)) return "—";
+  m = Math.max(0, m);
+  if (m < 1e3) return `${de(m, 0)} m`;
+  if (m < 1e6) return `${de(m / 1e3, 1)} km`;
+  if (m < 1e9) return `${de(m / 1e6, 2)} Mm`;
+  return `${de(m / 1e9, 2)} Gm`;
+}
+function duration(s) {
+  if (!ok(s)) return "—";
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+function compact(v) { // axis ticks and the chart tooltip
+  const a = Math.abs(v);
+  if (a >= 1e6) return `${de(v / 1e6, a >= 1e7 ? 0 : 1)} Mio.`;
+  if (a >= 1e4) return `${de(v / 1e3, 0)}k`;
+  return de(v, 0);
+}
+
+// Thresholds from the SDK field catalog (sc-field-catalog/fields.toml).
+// low: trips at or below; high: at or above. Returns the most severe level.
+function level(v, low, high) {
+  if (!ok(v)) return "none";
+  const order = [["critical", "critical"], ["danger", "serious"], ["warning", "warning"]];
+  for (const [key, lvl] of order) {
+    if (low && low[key] !== undefined && v <= low[key]) return lvl;
+    if (high && high[key] !== undefined && v >= high[key]) return lvl;
+  }
+  return "none";
+}
+const FLAG_TEXT = { warning: "▲ Warnung", serious: "◆ Gefahr", critical: "✖ Kritisch" };
+function flag(k, lvl, text) {
+  const el = keyEls[k];
+  if (!el) return;
+  el.dataset.s = lvl;
+  el.textContent = lvl === "none" ? "" : (text || FLAG_TEXT[lvl]);
+}
+
+function meter(id, frac, valueText, lvl = "none") {
+  const el = document.getElementById(id);
+  el.dataset.s = lvl;
+  el.querySelector(".val").textContent = valueText;
+  el.querySelector(".fill").style.width = ok(frac) ? `${Math.max(0, Math.min(1, frac)) * 100}%` : "0";
+  el.querySelector(".flag").textContent = lvl === "none" ? "" : FLAG_TEXT[lvl];
+}
+function gaugeFrac(g) { // Gauge {current, max}
+  const c = num(g?.current), m = num(g?.max);
+  return ok(c) && ok(m) && m > 0 ? c / m : undefined;
+}
+const card = (id, present) => document.getElementById(id).classList.toggle("absent", !present);
+const enumName = (v, prefix) => (typeof v === "string" ? v.replace(prefix, "") : undefined);
+
+// --------------------------------------------------------------- labels (de)
+const GEAR = { RETRACTED: "eingefahren", DEPLOYING: "fährt aus", DEPLOYED: "ausgefahren", RETRACTING: "fährt ein" };
+const MODE = { NAVIGATION: "NAV", SCM: "SCM", STEALTH: "Stealth" };
+const QT = { OFF: "Aus", IDLE: "Bereit", ALIGNING: "Ausrichten", TRAVELING: "Im Sprung", COOLDOWN: "Abkühlen" };
+const LOCO = { ON_FOOT: "zu Fuß", EVA: "EVA", SEATED: "sitzend" };
+const ROLE = { PILOT: "Pilot", GUNNER: "Schütze", CREW: "Crew" };
+const INTOX = ["nüchtern", "leicht", "berauscht", "Überdosis"];
+const GAME = { FRONT_END: "Hauptmenü", LOADING: "Lädt", IN_GAME: "Im Spiel" };
+const EVENTS = {
+  ACTOR_SPAWN: "Gespawnt", ACTOR_DEAD: "Gestorben", ACTOR_ENTER_SEAT: "Sitz eingenommen",
+  ACTOR_LEAVE_SEAT: "Sitz verlassen", ACTOR_RESPAWN: "Respawn", ACTOR_DOWNED: "Niedergeschlagen",
+};
+const ANN_KEYS = ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"];
+const ANN_STATE = {
+  NOMINAL: ["nominal", "OK"], OFF: ["off", "aus"],
+  MINOR_ON: ["minor", "Warnung"], MINOR_FLASHING: ["minor flash", "Warnung"],
+  MAJOR_ON: ["major", "Alarm"], MAJOR_FLASHING: ["major flash", "Alarm"],
+};
+const POWER = [["powerplants", "Kraftwerk"], ["engines", "Triebwerke"], ["weapons", "Waffen"], ["coolers", "Kühler"],
+  ["life_support", "Lebenserhaltung"], ["gravity_generators", "Schwerkraft"], ["sensors", "Sensoren"],
+  ["shield_generators", "Schildgen."], ["shield_emitters", "Schildemitter"]];
+const IFCS = [["ifcs_coupled", "Coupled"], ["ifcs_esp", "ESP"], ["ifcs_g_safe", "G-Safe"],
+  ["ifcs_gravity_compensation", "Grav.-Komp."], ["ifcs_proximity_assist", "Prox-Assist"],
+  ["ifcs_cruise_mode", "Cruise"], ["ifcs_speed_limiter", "Speed-Limiter"], ["ifcs_stability", "Stabilität"],
+  ["ifcs_wind_compensation", "Wind-Komp."]];
+
+// Build persistent elements once, so CSS animations and transitions survive updates.
+const annEls = {};
+for (const k of ANN_KEYS) {
+  const d = document.createElement("div");
+  d.className = "off";
+  d.innerHTML = `<b>${k.toUpperCase()}</b><span>—</span>`;
+  $("#ann").appendChild(d);
+  annEls[k] = d;
+}
+function chips(container, items) {
+  const box = $(container);
+  const els = {};
+  for (const [k, label] of items) {
+    const c = document.createElement("span");
+    c.className = "chip off";
+    c.textContent = label;
+    box.appendChild(c);
+    els[k] = c;
+  }
+  return els;
+}
+const powerEls = chips("#power", POWER);
+const ifcsEls = chips("#ifcs", IFCS);
+
+// ------------------------------------------------------------- chart (60 s)
+const HISTORY_MS = 60_000;
+const history = []; // {t, v} in m/s, converted when drawn
+// speed unit, toggled by clicking it and kept in localStorage
+let speedUnit = localStorage.getItem("sc-speed-unit") === "ms" ? "ms" : "kmh";
+const SPEED = { kmh: { f: 3.6, u: "km/h" }, ms: { f: 1, u: "m/s" } };
+const toUnit = (ms) => ms * SPEED[speedUnit].f;
+function speedText(ms) { // [number, unit]
+  if (!ok(ms)) return ["—", SPEED[speedUnit].u];
+  const v = toUnit(ms);
+  return v >= 1e6 ? [de(v / 1e6, 2), `Mio. ${SPEED[speedUnit].u}`] : [de(v, 0), SPEED[speedUnit].u];
+}
+$("#speed-unit").addEventListener("click", () => {
+  speedUnit = speedUnit === "kmh" ? "ms" : "kmh";
+  localStorage.setItem("sc-speed-unit", speedUnit); // the next frame (20 per second) shows it
+});
+let lastSample = 0;
+const svg = $("#chart-svg");
+const tip = $("#tip");
+let hoverX = null;
+
+function niceMax(v) {
+  if (v <= 0) return 100;
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p;
+  return 10 * p;
+}
+function drawChart() {
+  const w = svg.clientWidth || 600, h = 150, padL = 52, padR = 10, padT = 8, padB = 20;
+  const now = Date.now();
+  while (history.length && history[0].t < now - HISTORY_MS) history.shift();
+  const maxV = niceMax(Math.max(0, ...history.map((p) => toUnit(p.v))));
+  const x = (t) => padL + ((t - (now - HISTORY_MS)) / HISTORY_MS) * (w - padL - padR);
+  const y = (ms) => padT + (1 - toUnit(ms) / maxV) * (h - padT - padB);
+  const yU = (v) => padT + (1 - v / maxV) * (h - padT - padB); // already in the display unit
+  let s = `<g class="grid">`;
+  for (let i = 1; i <= 4; i++) s += `<line x1="${padL}" x2="${w - padR}" y1="${yU((maxV * i) / 4)}" y2="${yU((maxV * i) / 4)}"/>`;
+  s += `</g><line class="base" x1="${padL}" x2="${w - padR}" y1="${y(0)}" y2="${y(0)}"/>`;
+  for (let i = 0; i <= 4; i += 2) s += `<text class="tick" x="${padL - 6}" y="${yU((maxV * i) / 4) + 3}" text-anchor="end">${compact((maxV * i) / 4)}</text>`;
+  for (const sec of [60, 30, 0]) s += `<text class="tick" x="${x(now - sec * 1000)}" y="${h - 4}" text-anchor="${sec === 60 ? "start" : sec === 0 ? "end" : "middle"}">${sec ? `−${sec} s` : "jetzt"}</text>`;
+  if (history.length > 1) {
+    const pts = history.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`);
+    s += `<defs><linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd8ff" stop-opacity=".28"/><stop offset="1" stop-color="#4fd8ff" stop-opacity="0"/></linearGradient></defs>`;
+    s += `<path class="area" d="M${x(history[0].t).toFixed(1)},${y(0)} L${pts.join(" L")} L${x(history[history.length - 1].t).toFixed(1)},${y(0)} Z"/>`;
+  }
+  if (history.length > 1) s += `<path class="line" d="${history.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("")}"/>`;
+  if (hoverX !== null && history.length) {
+    // nearest sample to the pointer
+    let best = history[0];
+    for (const p of history) if (Math.abs(x(p.t) - hoverX) < Math.abs(x(best.t) - hoverX)) best = p;
+    const bx = x(best.t), by = y(best.v);
+    s += `<line class="xhair" x1="${bx}" x2="${bx}" y1="${padT}" y2="${y(0)}"/><circle class="dot" cx="${bx}" cy="${by}" r="4"/>`;
+    tip.style.display = "block";
+    tip.style.left = `${bx}px`;
+    tip.style.top = `${by}px`;
+    const ago = de((now - best.t) / 1000, 1);
+    tip.innerHTML = `<b>${de(toUnit(best.v), 0)} ${SPEED[speedUnit].u}</b> · ${t(`vor ${ago} s`, `${ago} s ago`)}`;
+  } else tip.style.display = "none";
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = s;
+  set("chart-max", history.length ? `Spitze ${compact(Math.max(...history.map((p) => toUnit(p.v))))} ${SPEED[speedUnit].u}` : "");
+}
+svg.addEventListener("pointermove", (e) => { hoverX = e.clientX - svg.getBoundingClientRect().left; drawChart(); });
+svg.addEventListener("pointerleave", () => { hoverX = null; drawChart(); });
+
+// -------------------------------------------------------------- rendering
+const logItems = [];
+function logEvent(type) {
+  const label = EVENTS[enumName(type, "GAME_EVENT_TYPE_")] || type;
+  logItems.unshift({ t: new Date(), label });
+  logItems.length = Math.min(logItems.length, 25);
+  $("#log").innerHTML = logItems.map((e) =>
+    `<li><time>${e.t.toLocaleTimeString(LOCALE)}</time><span>${esc(e.label)}</span></li>`).join("");
+}
+
+// ------------------------------------------------------- context / layout
+// foot = no vehicle controls (also EVA and passenger seats), flight = spaceship,
+// vehicle = ground vehicle, gravlev or boat, idle = main menu / loading.
+function detectMode(f) {
+  const gs = enumName(f.game?.state, "GAME_STATE_");
+  if (gs && gs !== "IN_GAME") return "idle";
+  const vs = f.vehicle?.state;
+  if (vs) {
+    const op = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_");
+    if (op === "MINING" || op === "SCANNING") return "mining";
+    const vt = enumName(vs.type, "VEHICLE_TYPE_");
+    if (vt === "SPACESHIP") return "flight";
+    if (vt === "GROUND" || vt === "GRAVLEV" || vt === "BOAT") return "vehicle";
+    return vs.quantum_travel || vs.master_mode ? "flight" : "vehicle";
+  }
+  return f.actor ? "foot" : "idle";
+}
+const MODE_TEXT = { foot: "Zu Fuß", flight: "Im Flug", vehicle: "Im Fahrzeug", mining: "Mining", idle: "Menü" };
+let mode = null, candidate = null, candidateSince = 0, sawFrame = false;
+function updateMode(f) {
+  const m = detectMode(f);
+  if (m !== candidate) { candidate = m; candidateSince = Date.now(); }
+  // switch only once the new context has held for 0.8 s, so getting in or out doesn't flicker
+  if (!sawFrame || (m !== mode && Date.now() - candidateSince >= 800)) applyMode(m);
+  sawFrame = true;
+}
+// ------------------------------------------------------- own tile order
+// Tiles can be dragged by their title bar. The order is saved per view in localStorage;
+// without a saved order the data-layout default applies (and an active mission goes first).
+const orderKey = (m) => `sc-layout:${m}`;
+// Saved per view: { order: [ids], cols: { id: column }, n: number of columns }. A tile with a column
+// is pinned to it, so tiles can sit anywhere, also low in a short column. The columns only apply
+// while the window has the same number of columns; otherwise just the order is used.
+function savedOrder(m) {
+  try {
+    const v = JSON.parse(localStorage.getItem(orderKey(m)));
+    return Array.isArray(v) ? { order: v } : v && v.order ? v : null; // older versions stored just the order
+  } catch { return null; }
+}
+const mainEl = document.querySelector("main");
+function gridCols() {
+  const cs = getComputedStyle(mainEl), gap = parseFloat(cs.columnGap) || 0;
+  let x = parseFloat(cs.paddingLeft) || 0;
+  return cs.gridTemplateColumns.split(" ").map(parseFloat).filter((w) => w > 0).map((w) => { const c = { x, w }; x += w + gap; return c; });
+}
+function colOf(el, cols) {
+  const left = el.getBoundingClientRect().left - mainEl.getBoundingClientRect().left;
+  let best = 0;
+  cols.forEach((c, i) => { if (Math.abs(c.x - left) < Math.abs(cols[best].x - left)) best = i; });
+  return best;
+}
+function layoutCards(m) { // the cards of view m in their default order
+  return [...document.querySelectorAll("main > .card[data-layout]")]
+    .map((el) => ({ el, entry: el.dataset.layout.split(" ").find((e) => e.split(":")[0] === m) }))
+    .filter((x) => x.entry).sort((a, b) => parseInt(a.entry.split(":")[1], 10) - parseInt(b.entry.split(":")[1], 10))
+    .map((x) => x.el);
+}
+let appliedCols = 0;
+function applyOrder(m) {
+  const cards = layoutCards(m);
+  const saved = savedOrder(m);
+  const list = saved
+    ? [...saved.order.map((id) => cards.find((c) => c.id === id)).filter(Boolean), ...cards.filter((c) => !saved.order.includes(c.id))]
+    : cards;
+  list.forEach((el, i) => { el.dataset.baseOrder = String(i); el.style.order = String(i); });
+  appliedCols = gridCols().length;
+  const pin = saved?.cols && saved.n === appliedCols ? saved.cols : {};
+  document.querySelectorAll("main > .card").forEach((el) => {
+    const col = cards.includes(el) && pin[el.id] != null && pin[el.id] < appliedCols ? String(pin[el.id] + 1) : "";
+    if (el.style.gridColumn !== col) el.style.gridColumn = col;
+  });
+  $("#layout-reset").hidden = !saved;
+}
+window.addEventListener("resize", () => { if (mode && gridCols().length !== appliedCols) applyOrder(mode); });
+// target: drop before/after this card; or col: drop at the end of that column
+function moveCard(dragged, target, after, col) {
+  const cards = layoutCards(mode);
+  const list = [...cards].sort((a, b) => Number(a.style.order) - Number(b.style.order)).filter((c) => c !== dragged);
+  if (target) list.splice(list.indexOf(target) + (after ? 1 : 0), 0, dragged);
+  else list.push(dragged);
+  // pin every visible tile to the column it is in now, so nothing else jumps around
+  const cols = gridCols(), saved = savedOrder(mode);
+  const pins = saved?.cols && saved.n === cols.length ? { ...saved.cols } : {};
+  for (const c of cards) if (!c.hidden && c !== dragged) pins[c.id] = colOf(c, cols);
+  pins[dragged.id] = target ? pins[target.id] ?? colOf(target, cols) : col;
+  localStorage.setItem(orderKey(mode), JSON.stringify({ order: list.map((c) => c.id), cols: pins, n: cols.length }));
+  applyOrder(mode);
+}
+(() => {
+  let drag = null; // { card, x, y, active, target, after, zone }
+  const clearMarks = () => document.querySelectorAll(".drop-before, .drop-after, .drop-zone.hot")
+    .forEach((c) => c.classList.remove("drop-before", "drop-after", "hot"));
+  const showZones = (dragged) => {
+    const cols = gridCols(), top = mainEl.getBoundingClientRect().top;
+    const bottoms = cols.map(() => parseFloat(getComputedStyle(mainEl).paddingTop) || 0);
+    for (const c of mainEl.querySelectorAll(":scope > .card")) {
+      if (c.hidden || c === dragged) continue;
+      const i = colOf(c, cols), r = c.getBoundingClientRect();
+      bottoms[i] = Math.max(bottoms[i], r.bottom - top + 14);
+    }
+    const end = Math.max(...bottoms, mainEl.scrollHeight - 14);
+    cols.forEach((c, i) => {
+      const z = document.createElement("div");
+      z.className = "drop-zone";
+      z.dataset.col = String(i);
+      z.textContent = "Hier ablegen";
+      Object.assign(z.style, { left: `${c.x}px`, width: `${c.w}px`, top: `${bottoms[i]}px`,
+                               height: `${Math.max(90, end - bottoms[i])}px` });
+      mainEl.appendChild(z);
+    });
+  };
+  document.querySelectorAll("main > .card[data-layout] > h2").forEach((h) => {
+    h.classList.add("drag-handle");
+    h.title = "Ziehen, um die Kachel zu verschieben";
+    h.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button, a, input, select, summary")) return;
+      drag = { card: h.parentElement, x: e.clientX, y: e.clientY, active: false, target: null, after: false, zone: null };
+      h.setPointerCapture(e.pointerId);
+    });
+    h.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!drag.active) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+        drag.active = true;
+        drag.card.classList.add("dragging");
+        document.body.classList.add("is-dragging");
+        showZones(drag.card);
+        // near the top or bottom edge the page scrolls, so zones further down can be reached
+        drag.scroller = setInterval(() => {
+          const edge = 70, y = drag.py;
+          const dy = y > innerHeight - edge ? 1 : y < edge ? -1 : 0;
+          if (!dy) return;
+          scrollBy(0, dy * 22);
+          track();
+        }, 30);
+      }
+      drag.px = e.clientX; drag.py = e.clientY;
+      track();
+    });
+    const end = () => {
+      if (!drag) return;
+      clearInterval(drag.scroller);
+      if (drag.active && drag.target) moveCard(drag.card, drag.target, drag.after);
+      else if (drag.active && drag.zone != null) moveCard(drag.card, null, false, drag.zone);
+      drag.card.classList.remove("dragging");
+      document.body.classList.remove("is-dragging");
+      clearMarks();
+      mainEl.querySelectorAll(".drop-zone").forEach((z) => z.remove());
+      drag = null;
+    };
+    h.addEventListener("pointerup", end);
+    h.addEventListener("pointercancel", end);
+  });
+  // what is under the pointer: a drop zone, or a card (drop before/after it)
+  function track() {
+    const hit = document.elementFromPoint(drag.px, drag.py);
+    const zone = hit?.closest(".drop-zone");
+    const under = zone ? null : hit?.closest("main > .card[data-layout]");
+    clearMarks();
+    drag.zone = zone ? Number(zone.dataset.col) : null;
+    if (zone) zone.classList.add("hot");
+    drag.target = under && under !== drag.card && !under.hidden ? under : null;
+    if (drag.target) {
+      const r = drag.target.getBoundingClientRect();
+      drag.after = drag.py > r.top + r.height / 2;
+      drag.target.classList.add(drag.after ? "drop-after" : "drop-before");
+    }
+  }
+  $("#layout-reset").addEventListener("click", () => { localStorage.removeItem(orderKey(mode)); applyOrder(mode); });
+})();
+
+function applyMode(m) {
+  mode = m;
+  document.body.dataset.mode = m;
+  document.querySelectorAll("[data-layout]").forEach((el) => {
+    const entry = el.dataset.layout.split(" ").find((e) => e.split(":")[0] === m);
+    el.dataset.optional = entry && entry.endsWith("?") ? "1" : "";
+    el.hidden = !entry;
+  });
+  applyOrder(m);
+  document.querySelectorAll("[data-modes]").forEach((el) => (el.hidden = !el.dataset.modes.split(" ").includes(m)));
+  set("flight-title", m === "vehicle" ? "Fahrzeug" : "Flug");
+  $("#flight-ico").setAttribute("href", m === "vehicle" ? "#i-rover" : "#i-ship");
+  $("#mode-ico").setAttribute("href", { foot: "#i-person", flight: "#i-ship", vehicle: "#i-rover", mining: "#i-ore", idle: "#i-menu" }[m]);
+  set("integrity-title", m === "vehicle" ? "Zustand" : "Schilde & Rumpf");
+  const fl = keyEls["fuel-label"];
+  if (fl) fl.firstChild.textContent = m === "vehicle" ? "Treibstoff" : "Wasserstoff";
+}
+
+// ------------------------------------------------ mission text from the wiki
+// The telemetry has no mission text; bridge.py looks it up in the Star Citizen Wiki API.
+// ------------------------------------------------- mission list
+// The API only sends the tracked contract and cannot switch it. So the dashboard remembers every
+// contract that was tracked (in this browser) and lets you page through them; making one active
+// again is done in the mobiGlas.
+const MISSIONS_KEY = "sc-missions", MISSIONS_MAX = 15;
+let missions = (() => { try { return JSON.parse(localStorage.getItem(MISSIONS_KEY)) || []; } catch { return []; } })();
+let liveContract = null, missionView = null, missionsSaved = 0;
+const missionId = (c) => c.contract_id || c.title || "";
+function saveMissions() {
+  missionsSaved = Date.now();
+  try { localStorage.setItem(MISSIONS_KEY, JSON.stringify(missions)); } catch { /* storage full or blocked */ }
+}
+function rememberMission(c) {
+  const id = missionId(c);
+  if (!id) return;
+  const e = { id, contract_id: c.contract_id || "", title: c.title || "", giver: c.giver_name || "",
+              objective: c.current_objective?.text || "", done: num(c.objectives_completed) ?? 0,
+              total: num(c.objectives_total) ?? 0, ends: num(c.ends_at_unix_ms) || 0 };
+  const now = Date.now(), old = missions.find((m) => m.id === id);
+  if (!old) {
+    missions.unshift({ ...e, first: now, seen: now });
+    missions.length = Math.min(missions.length, MISSIONS_MAX);
+    saveMissions();
+    return;
+  }
+  const changed = Object.keys(e).some((k) => old[k] !== e[k]);
+  Object.assign(old, e, { seen: now });
+  if (changed || now - missionsSaved > 30000) saveMissions();
+}
+// Contracts from the game's Game.log (via the bridge): every contract accepted in this game
+// session, with its objectives. The telemetry adds the tracked one with live details.
+let logContracts = [];
+function pollContracts() {
+  fetch("/contracts").then((r) => r.json()).then((d) => { logContracts = d.contracts || []; renderContract(); })
+    .catch(() => {}).finally(() => setTimeout(pollContracts, 4000));
+}
+pollContracts();
+const normTitle = (t) => (t || "").toLowerCase().replace(/\[[^\]]*\]|\d+\s*xp/g, "").replace(/[^a-z0-9äöüß]+/g, "");
+const LOG_STATE = { completed: ["abgeschlossen", "completed"], abandoned: ["abgebrochen", "abandoned"], failed: ["fehlgeschlagen", "failed"] };
+function contractEntries() {
+  const live = liveContract;
+  const isLive = (c) => live && ((live.contract_id && c.definition_id === live.contract_id) || normTitle(c.title) === normTitle(live.title));
+  const list = [];
+  const liveLog = live ? logContracts.find((c) => c.state === "active" && isLive(c)) : null;
+  if (live) list.push({ key: "live", kind: "live", title: live.title, log: liveLog });
+  for (const c of logContracts) if (c !== liveLog && c.state === "active") list.push({ key: `log:${c.id}`, kind: "held", title: c.title, log: c });
+  for (const c of logContracts) if (c.state !== "active") list.push({ key: `log:${c.id}`, kind: "ended", title: c.title, log: c });
+  for (const m of missions) {
+    const t = normTitle(m.title);
+    if (list.some((e) => normTitle(e.title) === t)) continue;
+    list.push({ key: `saved:${m.id}`, kind: "saved", title: m.title, saved: m });
+  }
+  return list;
+}
+function objStats(objs) {
+  const total = objs.reduce((n, o) => n + o.count, 0), done = objs.reduce((n, o) => n + o.done, 0);
+  return { total, done, current: objs.find((o) => o.state === "active") };
+}
+function renderContract() {
+  const live = liveContract;
+  const list = contractEntries();
+  if (!list.some((e) => e.key === missionView)) missionView = null;
+  const entry = list.find((e) => e.key === missionView) || list[0] || null;
+  const log = entry?.log, saved = entry?.saved;
+  // the values to show: live telemetry, a contract from the log, or a saved one
+  let v = null;
+  if (entry?.kind === "live") v = live;
+  else if (log) {
+    const st = objStats(log.objectives);
+    v = { contract_id: log.definition_id, title: log.title, current_objective: st.current ? { text: st.current.text } : null,
+          objectives_completed: st.done, objectives_total: st.total };
+  } else if (saved) v = { contract_id: saved.contract_id, title: saved.title, giver_name: saved.giver,
+          current_objective: saved.objective ? { text: saved.objective } : null,
+          objectives_completed: saved.done, objectives_total: saved.total, ends_at_unix_ms: saved.ends };
+  const cc = document.getElementById("card-contract");
+  card("card-contract", !!v);
+  // an active mission always goes to the top; without one the card keeps its normal place
+  if (!cc.hidden) {
+    const want = live && !savedOrder(mode) ? "-1" : cc.dataset.baseOrder || "";
+    if (cc.style.order !== want) cc.style.order = want;
+  }
+  // paging and quick list
+  const pos = entry ? list.indexOf(entry) : -1;
+  $("#c-nav").hidden = list.length < 2;
+  set("c-pos", pos >= 0 ? `${pos + 1} / ${list.length}` : `– / ${list.length}`);
+  $("#c-prev").disabled = pos <= 0;
+  $("#c-next").disabled = pos >= list.length - 1;
+  $("#c-del").hidden = entry?.kind !== "saved";
+  const chips = list.filter((e) => e.kind === "live" || e.kind === "held");
+  const box = $("#c-list");
+  box.hidden = chips.length < 2;
+  writeHTML(box, chips.map((e) => `<button type="button" data-key="${esc(e.key)}" class="${e.kind === "live" ? "live" : ""} ${e === entry ? "on" : ""}"
+    title="${esc(e.title || "")}">${esc(e.title || "—")}</button>`).join(""));
+  const state = $("#c-state");
+  state.classList.toggle("live", entry?.kind === "live");
+  state.classList.toggle("ended", entry?.kind === "ended");
+  set("c-state", !entry ? "" : entry.kind === "live" ? t("● aktiv verfolgt", "● tracked")
+    : entry.kind === "held" ? t("angenommen", "accepted")
+    : entry.kind === "ended" ? t(...(LOG_STATE[log.state] || [log.state, log.state])) : t("gespeichert", "saved"));
+  const hint = $("#c-hint");
+  hint.hidden = !(entry && (entry.kind === "held" || entry.kind === "saved"));
+  if (entry?.kind === "held") {
+    set("c-hint", t("Angenommen, aber nicht verfolgt. Verfolgen geht nur im Spiel: mobiGlas → Verträge → Auftrag wählen → Verfolgen. Ziele aus dem Game.log.",
+                    "Accepted but not tracked. Tracking only works in game: mobiGlas → Contracts → pick the contract → Track. Objectives from Game.log."));
+  } else if (saved) {
+    const seen = new Date(saved.seen).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    set("c-hint", t(`Zuletzt verfolgt ${seen}, nicht aus dieser Spielsitzung. Die Werte sind der letzte bekannte Stand.`,
+                    `Last tracked ${seen}, not from this game session. The values are the last known state.`));
+  }
+  set("c-title", v?.title || "—");
+  writeHTML($("#c-tags"), (log?.tags || []).map((x) => `<span class="${/BP/.test(x) ? "bp" : ""}" title="${/BP/.test(x) ? t("kann einen Bauplan geben", "can give a blueprint") : ""}">${esc(x)}</span>`).join(""));
+  set("c-giver", v?.giver_name ? t(`von ${v.giver_name}`, `from ${v.giver_name}`) : "");
+  set("c-obj", v?.current_objective?.text || "—");
+  const objs = log?.objectives || [];
+  const ul = $("#c-objs");
+  ul.hidden = objs.length < 2;
+  writeHTML(ul, objs.map((o) => `<li class="${o.state}">${esc(o.text)}${o.count > 1 ? ` <small>(${o.done}/${o.count})</small>` : ""}</li>`).join(""));
+  const done = num(v?.objectives_completed) ?? 0, objTotal = num(v?.objectives_total) ?? 0;
+  set("c-progress", v && objTotal ? `${done} / ${objTotal}` : "");
+  meter("m-cprog", objTotal ? done / objTotal : undefined, objTotal ? t(`${done} von ${objTotal}`, `${done} of ${objTotal}`) : "—");
+  loadMission(v);
+  const ends = num(v?.ends_at_unix_ms);
+  if (ok(ends) && ends > 0) {
+    const left = (ends - Date.now()) / 1000;
+    const at = new Date(ends).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+    set("c-ends", left > 0 ? t(`${at} Uhr · noch ${duration(left)}`, `${at} · ${duration(left)} left`) : t(`${at} Uhr · abgelaufen`, `${at} · expired`));
+  } else set("c-ends", entry?.kind === "live" || saved ? "kein Zeitlimit" : "—");
+}
+function stepMission(dir) {
+  const list = contractEntries();
+  const cur = list.findIndex((e) => e.key === missionView);
+  const next = list[Math.max(0, Math.min(list.length - 1, (cur < 0 ? 0 : cur) + dir))];
+  missionView = next?.key || null;
+  renderContract();
+}
+$("#c-prev").addEventListener("click", () => stepMission(-1));
+$("#c-next").addEventListener("click", () => stepMission(1));
+$("#c-list").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-key]");
+  if (!b) return;
+  missionView = b.dataset.key;
+  renderContract();
+});
+$("#c-del").addEventListener("click", () => {
+  if (!missionView?.startsWith("saved:")) return;
+  const id = missionView.slice(6);
+  const i = missions.findIndex((m) => m.id === id);
+  if (i >= 0) { missions.splice(i, 1); saveMissions(); }
+  missionView = null;
+  renderContract();
+});
+let missionKey = null;
+function loadMission(c) {
+  const box = $("#c-wiki");
+  const key = c ? `${c.contract_id || ""}|${c.title || ""}` : null;
+  if (key === missionKey) return;
+  missionKey = key;
+  if (!c) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="note">Suche Missionsbeschreibung im Wiki …</div>`;
+  const q = new URLSearchParams({ id: c.contract_id || "", title: c.title || "" });
+  fetch(`/mission?${q}`).then((r) => r.json()).then((m) => {
+    if (missionKey !== key) return; // contract changed meanwhile
+    box.innerHTML = missionHTML(m);
+  }).catch(() => { if (missionKey === key) { box.innerHTML = `<div class="note">Wiki nicht erreichbar.</div>`; missionKey = null; } });
+}
+function missionHTML(m) {
+  const link = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : "";
+  if (!m.found) {
+    return `<div class="note">${m.error ? "Wiki nicht erreichbar." : "Keine Beschreibung in der Wiki-Datenbank gefunden (vermutlich neu in diesem Patch)."}
+      ${link(m.search_url, "Im Wiki suchen ↗")}</div>`;
+  }
+  const facts = [];
+  if (m.mission_type) facts.push(m.mission_type);
+  if (m.enemies_max) facts.push(`Gegner ${m.enemies_min === m.enemies_max ? m.enemies_max : `${m.enemies_min ?? "?"}–${m.enemies_max}`}`);
+  if (m.minutes) facts.push(`ca. ${Math.round(m.minutes)} min`);
+  if (m.reward_max || m.reward_min) facts.push(`Belohnung ${de(m.reward_max || m.reward_min, 0)} ${m.currency || ""}`);
+  if (m.reputation) facts.push(`+${m.reputation} Ruf`);
+  if (m.illegal) facts.push("illegal");
+  const version = (m.version || "").split("-")[0];
+  return `<div class="src">Aus dem Star Citizen Wiki${version ? ` · Stand ${esc(version)}` : ""}${m.match === "title" ? " · Mission mit gleichem Titel" : ""}</div>
+    <div class="facts">${facts.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
+    <div class="desc">${esc(m.description || "Keine Beschreibung.")}</div>
+    <div style="margin-top:6px">${link(m.url, "Im Wiki öffnen ↗")}</div>`;
+}
+
+// ------------------------------------------------ resources at the location
+const MINING = { "Ship Mining": "Schiffsabbau", "Vehicle Mining": "Fahrzeugabbau (ROC)", "FPS Mining": "Handabbau (FPS)" };
+const TIER = { common: "gewöhnlich", uncommon: "ungewöhnlich", rare: "selten", epic: "episch", legendary: "legendär" };
+const LOCTYPE = { Moon: "Mond", Planet: "Planet", Asteroid: "Asteroid", AsteroidField: "Asteroidenfeld", Outpost: "Außenposten" };
+// innerHTML reads back normalized, so compare against the last string we wrote
+function writeHTML(el, html) { if (el._html !== html) { el._html = html; el.innerHTML = html; } }
+// Some weapons arrive as class name plus entity id ("KLWE_LaserRepeater_S1_1010522120215"):
+// drop the id and ask the bridge for the display name (from the wiki); until then show it tidied up.
+const itemNames = new Map();
+function weaponName(raw) {
+  const name = (raw || "").replace(/_\d{6,}$/, "");
+  if (!/^[A-Za-z0-9]+_[A-Za-z0-9_]+$/.test(name)) return name;
+  if (!itemNames.has(name)) {
+    itemNames.set(name, name.replace(/_/g, " "));
+    fetch(`/item-name?${new URLSearchParams({ class: name })}`).then((r) => r.json())
+      .then((d) => { if (d.found) itemNames.set(name, d.name); })
+      .catch(() => {}); // offline: keep the tidied class name, no retry storm at 20 frames per second
+  }
+  return itemNames.get(name);
+}
+function renderWeaponList(list) {
+  const groups = new Map();
+  for (const raw of list) {
+    const x = { ...raw, name: weaponName(raw.name) };
+    const st = !x.is_powered ? "off" : x.ready_to_fire ? "ready" : "wait";
+    const key = `${x.name}|${st}|${!!x.contained_in_preset}`;
+    const g = groups.get(key) || { name: x.name || "Unbekannte Waffe", st, inPreset: !!x.contained_in_preset, n: 0 };
+    g.n++;
+    groups.set(key, g);
+  }
+  const ST = { ready: "bereit", wait: "nicht bereit", off: "kein Strom" };
+  const html = [...groups.values()].map((g) =>
+    `<div class="wl-row ${g.inPreset ? "" : "out"}" title="${g.inPreset ? "In der aktiven Waffengruppe" : "Nicht in der aktiven Waffengruppe"}">
+      <span class="wl-n">${g.n}×</span><span class="wl-name">${esc(g.name)}</span><span class="wl-st ${g.st}">${ST[g.st]}</span></div>`).join("");
+  writeHTML($("#wpn-list"), html);
+}
+let factionKey = null;
+function loadFaction(name) {
+  const box = $("#faction");
+  const key = (name || "").trim();
+  if (key === factionKey) return;
+  factionKey = key;
+  box.hidden = true;
+  if (!key) return;
+  fetch(`/faction-image?${new URLSearchParams({ name: key })}`).then((r) => r.json()).then((d) => {
+    if (factionKey !== key || !d.found || !/^https:\/\/media\.starcitizen\.tools\//.test(d.image)) return;
+    const img = box.querySelector("img");
+    img.onload = () => { if (factionKey === key) box.hidden = false; };
+    img.onerror = () => { box.hidden = true; };
+    img.alt = d.title || key;
+    img.src = d.image;
+    box.classList.toggle("logo", !!d.logo);
+    box.querySelector("b").textContent = key;
+    box.href = d.page;
+    box.title = `${d.title} auf starcitizen.tools – Bild © Cloud Imperium Games`;
+  }).catch(() => { if (factionKey === key) factionKey = null; });
+}
+let vehImgKey = null;
+function loadVehicleImage(vs) {
+  if (!vs) return; // card is hidden then; keep the picture for when the vehicle frame returns
+  const fig = $("#veh-img");
+  const key = vs.class_name || vs.name || "";
+  if (key === vehImgKey) return;
+  vehImgKey = key;
+  fig.hidden = true;
+  if (!key) return;
+  fetch(`/vehicle-image?${new URLSearchParams({ class: vs.class_name || "", name: vs.name || "" })}`)
+    .then((r) => r.json()).then((d) => {
+      // only pictures from the wiki's media server
+      if (vehImgKey !== key || !d.found || !/^https:\/\/media\.starcitizen\.tools\//.test(d.image)) return;
+      const img = fig.querySelector("img");
+      img.onload = () => { if (vehImgKey === key) fig.hidden = false; };
+      img.onerror = () => { fig.hidden = true; };
+      img.alt = d.title || vs.name || "";
+      img.src = d.image;
+      const a = fig.querySelector("a");
+      a.href = d.page;
+      a.title = `${d.title} auf starcitizen.tools – Bild © Cloud Imperium Games`;
+    }).catch(() => { if (vehImgKey === key) vehImgKey = null; });
+}
+// ------------------------------------------------- signature calculator
+// A radar ping shows a signature per deposit: the base signature of the ore times the number of
+// rocks (or gems). The base signature of an ore is the same everywhere – the bridge collects it
+// from all wiki locations (/signatures). The location only decides which ores can occur here:
+// those are listed first, the others dimmed.
+let resData = null, sigTable = null, sigPlace = null; // sigPlace: "space", "surface" or null (unknown)
+// hand (FPS) and ROC deposits only exist on planets and moons: in space only rocks for ships count
+const SURFACE_ONLY = new Set(["FPS Mining", "Vehicle Mining"]);
+const OPMODE = { FLIGHT: "Flug", SCANNING: "Scannen", MINING: "Abbau", QUANTUM_NAVIGATION: "Quantum", GUNNERY: "Waffen",
+  REFUELING: "Betanken", SALVAGE: "Bergung" };
+fetch("/signatures").then((r) => r.json()).then((d) => { sigTable = d.ores?.length ? d : null; renderSig(); }).catch(() => {});
+function oresHere() {
+  const here = new Map();
+  for (const g of resData?.groups || []) for (const it of g.items || []) if (it.label) here.set(it.label, it.chance);
+  return here;
+}
+function sigMatches(v) {
+  const here = oresHere(), bySig = new Map();
+  const add = (name, sig, type) => {
+    if (!sig || (sigPlace === "space" && SURFACE_ONLY.has(type))) return;
+    const e = bySig.get(sig) || { sig, items: [], local: false };
+    if (e.items.some((i) => i.name === name)) return;
+    const local = here.has(name);
+    e.items.push({ name, type, local, chance: here.get(name) });
+    e.local ||= local;
+    bySig.set(sig, e);
+  };
+  for (const o of sigTable?.ores || []) if (o.kind === "mineable") add(o.label, o.signature, o.mining_type);
+  for (const g of resData?.groups || []) if (g.kind === "mineable" || !g.kind) for (const it of g.items || []) add(it.label, it.signature, g.mining_type);
+  const out = [];
+  for (const e of bySig.values()) {
+    const k = Math.round(v / e.sig);
+    if (k < 1 || k > 60) continue;
+    out.push({ ...e, k, dev: Math.abs(v - k * e.sig) / v });
+  }
+  // exact hits first, among them ores of this place, then fewer rocks
+  const exact = (m) => (m.dev <= 0.002 ? 0 : 1);
+  return out.sort((a, b) => exact(a) - exact(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
+}
+function renderSig() {
+  const out = $("#sig-out");
+  const raw = $("#sig-input").value;
+  const v = Number(raw.replace(/[^0-9]/g, ""));
+  const known = !!(sigTable || resData);
+  const place = sigPlace === "space" ? t("Im All: Hand- und ROC-Vorkommen sind ausgeblendet.", "In space: hand and ROC deposits are left out.")
+    : sigPlace === "surface" ? t("Auf Planet/Mond: alle Vorkommen.", "On a planet/moon: all deposits.") : "";
+  const where = resData ? t(`Erze an diesem Ort (${resData.location}) stehen oben.`, `Ores found here (${resData.location}) are listed first.`)
+                        : t("Für diesen Ort kennt das Wiki keine Vorkommen – es werden alle Erze verglichen.", "The wiki lists no deposits for this place – all ores are compared.");
+  if (!raw.trim()) {
+    writeHTML(out, `<div class="sig-note">${known ? t("Zahl eingeben, die beim Radar-Ping an einem Vorkommen steht – das Dashboard sagt, welches Erz und wie viele Steine es sein können. Die Signatur eines Erzes ist überall gleich; der Ort entscheidet nur, welche Erze vorkommen.",
+      "Enter the number the radar ping shows at a deposit – the dashboard tells you which ore and how many rocks it can be. An ore's signature is the same everywhere; the place only decides which ores occur.") + " " + where + (place ? " " + place : "")
+      : t("Signaturtabelle wird geladen …", "Loading signature table …")}</div>`);
+    return;
+  }
+  if (!known) { writeHTML(out, `<div class="sig-note">${t("Signaturtabelle nicht verfügbar.", "Signature table not available.")}</div>`); return; }
+  if (!v) { writeHTML(out, `<div class="sig-note">Bitte eine Zahl eingeben.</div>`); return; }
+  const all = sigMatches(v);
+  const exact = all.filter((m) => m.dev <= 0.002);
+  const show = exact.length ? exact.slice(0, 6) : all.slice(0, 3);
+  const row = (m, i) => {
+    const items = m.items.sort((a, b) => b.local - a.local || (b.chance || 0) - (a.chance || 0));
+    const names = items.map((it) => resData && !it.local
+        ? `<span class="sig-away" title="${t("kommt an diesem Ort nicht vor", "does not occur here")}">${esc(it.name)}</span>`
+        : `<b>${esc(it.name)}</b>${it.chance ? ` ${de(it.chance, it.chance < 10 ? 1 : 0)} %` : ""}`).join(", ");
+    const type = MINING[items[0].type] || items[0].type;
+    const dev = exact.length ? "" : ` · ${t("Abweichung", "deviation")} ${de(m.dev * 100, 1)} %`;
+    const away = resData && !m.local ? ` · ${t("nicht an diesem Ort", "not at this place")}` : "";
+    const best = exact.length && i === 0 && (!resData || m.local);
+    return `<div class="sig-hit ${best ? "best" : ""} ${exact.length && (!resData || m.local) ? "" : "near"}">
+      <span class="sig-k">${m.k}×</span><span class="sig-names">${names}<small><span>${esc(type)}</span> · ${de(m.sig, 0)} ${t("je Vorkommen", "per deposit")}${dev}${away}</small></span></div>`;
+  };
+  const src = sigTable ? t(`Signaturen: ${sigTable.location_count} Orte, Star Citizen Wiki ${sigTable.version ? esc(String(sigTable.version).split("-")[0]) : ""}`,
+                           `Signatures: ${sigTable.location_count} places, Star Citizen Wiki ${sigTable.version ? esc(String(sigTable.version).split("-")[0]) : ""}`)
+                       : t(`Daten: ${esc(resData.location)} (Star Citizen Wiki)`, `Data: ${esc(resData.location)} (Star Citizen Wiki)`);
+  writeHTML(out, (exact.length ? "" : `<div class="sig-note">Kein exakter Treffer – am nächsten liegen:</div>`) + show.map(row).join("") +
+    `<div class="sig-note">${src}${resData || !sigTable ? "" : " · " + t("Ort ohne Vorkommensdaten", "place without deposit data")}${place ? "<br>" + place : ""}</div>`);
+}
+$("#sig-input").addEventListener("input", renderSig);
+// ---- Auto-Lesen: the bridge reads the RS number off the game screen (Windows OCR); off by default
+let seatNow = false, ocrSeen = 0, ocrTimer = null, ocrBeat = 0;
+const OCR_WHY = { "liest": ["sucht die Scan-Zahl …", "looking for the scan number …"], "aus": ["aus", "off"],
+  "Spiel läuft nicht": ["Spiel läuft nicht", "game not running"],
+  "Spielfenster nicht im Vordergrund": ["wartet – Spielfenster nicht im Vordergrund", "waiting – game window not in front"],
+  "nur in einem Fahrzeug": ["wartet – nur in einem Fahrzeug", "waiting – only in a vehicle"],
+  "Spielfenster minimiert": ["wartet – Spielfenster minimiert", "waiting – game window minimised"] };
+function ocrPost(on) {
+  ocrBeat = Date.now();
+  return fetch("/scan-ocr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, seat: seatNow }) })
+    .then((r) => r.json()).catch(() => null);
+}
+function ocrShow(st) {
+  const el = $("#sig-ocr");
+  el.hidden = !$("#sig-auto").checked;
+  if (!st) { set("sig-ocr", t("Bridge nicht erreichbar.", "Bridge not reachable.")); return; }
+  if (!st.available) {
+    set("sig-ocr", t(`Nicht möglich: ${st.error || "Windows-Texterkennung fehlt"}`, `Not possible: ${st.error || "Windows OCR missing"}`));
+    return;
+  }
+  const w = OCR_WHY[st.why] || [st.why, st.why];
+  const last = st.last && Date.now() / 1000 - st.last.at < 60 ? t(` · zuletzt ${de(st.last.value, 0)}`, ` · last ${de(st.last.value, 0)}`) : "";
+  el.classList.toggle("live", st.why === "liest");
+  const half = st.why === "liest" && /^Feld gesehen/.test(st.rock_why || "") ? t(" · Scan-Ergebnis halb gelesen", " · scan results half read") : "";
+  set("sig-ocr", t("Auto-Lesen: ", "Auto-read: ") + t(...w) + last + half);
+  rockShow(st.rock);
+  if (st.last && st.last.at > ocrSeen) {
+    const fresh = ocrSeen !== 0 || Date.now() / 1000 - st.last.at < 5;
+    ocrSeen = st.last.at;
+    if (fresh) {
+      const inp = $("#sig-input");
+      inp.value = de(st.last.value, 0);
+      inp.classList.remove("flash"); void inp.offsetWidth; inp.classList.add("flash");
+      renderSig();
+    }
+  }
+}
+// ---- the rock from the SCAN RESULTS panel: mass, resistance, instability, what it is made of
+let rockKey = "";
+function rockShow(k) {
+  const el = $("#rock");
+  if (!k || !$("#sig-auto").checked) { el.hidden = true; return; }
+  el.hidden = false;
+  const age = Math.max(0, Math.round(Date.now() / 1000 - k.seen));
+  el.classList.toggle("stale", !k.live);
+  const ageTxt = k.live ? t("● im Scan", "● in scan") : age < 90 ? t(`vor ${age} s`, `${age} s ago`) : t(`vor ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`);
+  const side = k.side > 0 ? "up" : k.side < 0 ? "down" : "";
+  const sideTxt = k.side > 0 ? t("Laser erhöht ihn", "laser raises it") : k.side < 0 ? t("Laser senkt ihn", "laser lowers it") : "";
+  const comp = (k.comp || []).map((c) => `<li><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %</span>` +
+    `<div class="rock-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div></li>`).join("");
+  el.innerHTML = `<div class="rock-head"><b>${esc(k.name || t("Gestein", "Rock"))}</b><span class="rock-age${k.live ? " live" : ""}">${ageTxt}</span></div>
+    <div class="stats">
+      <div class="stat"><div class="k">${t("Masse", "Mass")}</div><div class="v">${de(k.mass, 0)}<small>kg</small></div></div>
+      <div class="stat rock-res ${side}"><div class="k">${t("Widerstand", "Resistance")}</div><div class="v">${de(k.res, 0)}<small>%</small></div>
+        <div class="rock-bar"><i style="width:${Math.min(100, k.res)}%"></i></div>${sideTxt ? `<span class="rock-note">${sideTxt}</span>` : ""}</div>
+      <div class="stat"><div class="k">${t("Instabilität", "Instability")}</div><div class="v">${k.inst == null ? "—" : de(k.inst, 2)}</div></div>
+    </div>${comp ? `<ul class="rock-comp">${comp}</ul>` : ""}`;
+  const key = `${k.mass}|${k.res}`;
+  if (key !== rockKey) { if (rockKey) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } rockKey = key; }
+}
+function ocrTick() {
+  const on = $("#sig-auto").checked;
+  if (!on) { clearTimeout(ocrTimer); ocrTimer = null; ocrPost(false); ocrShow({ available: true, why: "aus" }); rockShow(null); return; }
+  // the bridge stops reading by itself unless the page says "on" again every few seconds
+  const p = Date.now() - ocrBeat > 3000 ? ocrPost(true) : fetch("/scan-ocr").then((r) => r.json()).catch(() => null);
+  p.then(ocrShow).finally(() => { if ($("#sig-auto").checked) ocrTimer = setTimeout(ocrTick, 700); });
+}
+$("#sig-auto").checked = localStorage.getItem("sc-scan-ocr") === "1";
+$("#sig-auto").addEventListener("change", () => {
+  localStorage.setItem("sc-scan-ocr", $("#sig-auto").checked ? "1" : "0");
+  ocrBeat = 0; clearTimeout(ocrTimer); ocrTick();
+});
+if ($("#sig-auto").checked) ocrTick();
+$("#sig-clear").addEventListener("click", () => { $("#sig-input").value = ""; renderSig(); $("#sig-input").focus(); });
+let resKey = null;
+function loadResources(hier) {
+  const box = $("#res-body");
+  const key = hier.join("|");
+  if (key === resKey) return;
+  resKey = key;
+  if (hier.length < 2) { box.innerHTML = `<div class="note">Kein Standort.</div>`; set("res-loc", ""); resData = null; renderSig(); return; }
+  box.innerHTML = `<div class="note">Lade Rohstoffdaten …</div>`;
+  const q = new URLSearchParams({ system: hier[0] });
+  hier.slice(1).reverse().forEach((n) => q.append("name", n)); // innermost first
+  fetch(`/resources?${q}`).then((r) => r.json()).then((d) => {
+    if (resKey !== key) return;
+    resData = d.found ? d : null;
+    renderSig();
+    set("res-loc", d.found ? `${d.location}${LOCTYPE[d.type] ? " · " + LOCTYPE[d.type] : ""}` : "");
+    box.innerHTML = resourcesHTML(d, hier[hier.length - 1]);
+  }).catch(() => { if (resKey === key) { box.innerHTML = `<div class="note">Wiki nicht erreichbar.</div>`; resKey = null; } });
+}
+function resourcesHTML(d, here) {
+  if (d.error) return `<div class="note">Wiki nicht erreichbar.</div>`;
+  if (!d.found) return `<div class="note">Für ${esc(here)} sind keine abbaubaren Rohstoffe bekannt (z. B. Stationen, Landezonen – oder der Ort ist neu in diesem Patch).</div>`;
+  const pctTxt = (v) => (v === null || v === undefined ? "—" : `${de(v, v < 10 ? 1 : 0)} %`);
+  let html = "";
+  for (const g of d.groups) {
+    const share = g.share_min === g.share_max ? pctTxt(g.share_max) : `${pctTxt(g.share_min)}–${pctTxt(g.share_max)}`;
+    html += `<div class="res-group"><div class="res-h"><span>${esc(MINING[g.mining_type] || g.mining_type)}</span><span title="Anteil dieser Vorkommen an allen Vorkommen hier">Anteil ${share}</span></div>`;
+    for (const it of g.items) {
+      const tier = it.tier ? `<span class="tier ${esc(it.tier)}">${esc(TIER[it.tier] || it.tier)}</span>` : `<span></span>`;
+      const w = Math.max(0, Math.min(100, it.chance || 0));
+      html += `<div class="res-row" title="Häufigkeit innerhalb dieser Abbauart">
+        <span class="res-name">${esc(it.label)}${it.signature ? `<small>Signatur ${de(it.signature, 0)}</small>` : ""}</span>
+        ${tier}<span class="res-bar"><i style="width:${w}%"></i></span><span class="res-pct">${pctTxt(it.chance)}</span></div>`;
+    }
+    html += `</div>`;
+  }
+  const version = (d.version || "").split("-")[0];
+  const where = d.exact ? "" : ` · Daten von ${esc(d.location)}`;
+  html += `<div class="res-src">Quelle: Star Citizen Wiki${version ? ` · Stand ${esc(version)}` : ""}${where}${d.url ? ` · <a href="${esc(d.url)}" target="_blank" rel="noopener">Details ↗</a>` : ""}</div>`;
+  return html;
+}
+
+// ------------------------------------------------------- power budget
+// Stock loadout power data from the wiki; the live part is only which groups are on.
+const PB_GROUPS = {
+  FlightController: ["Triebwerke", "engines"], WheeledController: ["Antrieb", "engines"],
+  Shield: ["Schilde", "shield_generators"], WeaponGun: ["Waffen", "weapons"], Cooler: ["Kühler", "coolers"],
+  Radar: ["Radar", "sensors"], LifeSupportGenerator: ["Lebenserhaltung", "life_support"],
+  QuantumDrive: ["Quantum-Antrieb", null], TractorBeam: ["Traktorstrahl", null], WeaponMining: ["Mining-Laser", null],
+};
+let pbKey = null, pbData = null, lastPbRender = 0;
+// Own loadout per vehicle class: { port: { c: class_name, n: name, p: power } }, kept in localStorage.
+const LO_KIND = { PowerPlant: "Kraftwerk", Shield: "Schildgenerator", Cooler: "Kühler" };
+const loKey = (cls) => `sc-loadout:${cls}`;
+function loLoad(cls) { try { return JSON.parse(localStorage.getItem(loKey(cls))) || {}; } catch { return {}; } }
+function loSave(cls, lo) {
+  if (Object.keys(lo).length) localStorage.setItem(loKey(cls), JSON.stringify(lo)); else localStorage.removeItem(loKey(cls));
+}
+// Budget with the own loadout. One power plant: its output is the ship's output. With several the
+// game makes less than their sum (Zeus: 2 x 19 -> 24), so the stock figure is scaled - an estimate.
+function effectiveBudget(d, cls) {
+  const lo = loLoad(cls);
+  const sum = { PowerPlant: [0, 0, 0], Shield: [0, 0, 0], Cooler: [0, 0, 0] }; // stock, own, count
+  for (const s of d.slots || []) {
+    const stock = s.stock?.power || 0;
+    const own = lo[s.port] ? lo[s.port].p : stock;
+    sum[s.kind][0] += stock; sum[s.kind][1] += own; sum[s.kind][2]++;
+  }
+  const ratio = (k) => (sum[k][0] ? sum[k][1] / sum[k][0] : 1);
+  const [ppStock, ppOwn, ppCount] = sum.PowerPlant;
+  const gen = ppCount === 1 ? ppOwn : d.generation * ratio("PowerPlant");
+  const groups = { ...d.groups };
+  if (groups.Shield !== undefined) groups.Shield *= ratio("Shield");
+  if (groups.Cooler !== undefined) groups.Cooler *= ratio("Cooler");
+  return { gen, groups, custom: Object.keys(lo).length > 0, estimated: ppCount > 1 && ppOwn !== ppStock };
+}
+const catalog = {};
+function loadCatalog(kind, size) {
+  const k = `${kind}|${size}`;
+  if (!catalog[k]) catalog[k] = fetch(`/components?${new URLSearchParams({ type: kind, size })}`).then((r) => r.json())
+    .then((d) => (d.ok ? d.items : Promise.reject())).catch(() => { delete catalog[k]; return []; });
+  return catalog[k];
+}
+function buildLoadoutEditor(d, cls) {
+  const box = $("#pb-slots");
+  box.innerHTML = "";
+  const lo = loLoad(cls);
+  const kinds = Object.keys(LO_KIND);
+  const slots = [...(d.slots || [])].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
+  const seen = {};
+  for (const s of slots) {
+    seen[s.kind] = (seen[s.kind] || 0) + 1;
+    const row = document.createElement("div");
+    row.className = "lo-row";
+    const label = document.createElement("label");
+    label.textContent = `${LO_KIND[s.kind]} ${seen[s.kind]} · S${s.size}`;
+    const sel = document.createElement("select");
+    const stockOpt = new Option(`Serie: ${s.stock.name} (${de(s.stock.power || 0, 0)})`, "");
+    sel.add(stockOpt);
+    if (lo[s.port]) sel.add(new Option(`${lo[s.port].n} (${de(lo[s.port].p, 0)})`, lo[s.port].c, true, true));
+    sel.classList.toggle("changed", !!lo[s.port]);
+    let filled = false;
+    const fill = () => {
+      if (filled) return;
+      filled = true;
+      loadCatalog(s.kind, s.size).then((items) => {
+        const cur = sel.value;
+        for (const it of items) {
+          if (it.class_name === cur) continue;
+          const unit = s.kind === "PowerPlant" ? "Seg." : "Seg. Bedarf";
+          sel.add(new Option(`${it.name} · ${it.grade || "?"} ${it.class || ""} · ${de(it.power, 0)} ${unit}`, it.class_name));
+          sel.lastChild.dataset.n = it.name; sel.lastChild.dataset.p = it.power;
+        }
+      });
+    };
+    sel.addEventListener("focus", fill);
+    sel.addEventListener("pointerdown", fill);
+    sel.addEventListener("change", () => {
+      const now = loLoad(cls);
+      const o = sel.selectedOptions[0];
+      if (!sel.value) delete now[s.port];
+      else now[s.port] = { c: sel.value, n: o.dataset.n || o.textContent, p: Number(o.dataset.p ?? lo[s.port]?.p) };
+      loSave(cls, now);
+      sel.classList.toggle("changed", !!sel.value);
+      renderPowerBudget(lastVehicle);
+    });
+    row.append(label, sel);
+    box.appendChild(row);
+  }
+  $("#pb-edit").hidden = !slots.length;
+}
+$("#pb-reset").addEventListener("click", () => {
+  if (!pbKey) return;
+  loSave(pbKey, {});
+  if (pbData) buildLoadoutEditor(pbData, pbKey);
+  renderPowerBudget(lastVehicle);
+});
+function loadPowerBudget(vs) {
+  if (!vs) return;
+  const key = vs.class_name || "";
+  if (key === pbKey) return;
+  pbKey = key; pbData = null;
+  $("#pw-budget").hidden = true;
+  if (!key) return;
+  fetch(`/vehicle-power?${new URLSearchParams({ class: key })}`).then((r) => r.json()).then((d) => {
+    if (pbKey !== key) return;
+    pbData = d.found ? d : null;
+    if (pbData) buildLoadoutEditor(pbData, key);
+    renderPowerBudget(vs);
+  }).catch(() => { if (pbKey === key) pbKey = null; });
+}
+function renderPowerBudget(vs) {
+  const box = $("#pw-budget");
+  const d = pbData;
+  if (!d || !vs) { box.hidden = true; return; }
+  const eff = effectiveBudget(d, pbKey);
+  const gen = eff.gen;
+  const power = vs.power || {};
+  const rows = Object.entries(eff.groups).sort((a, b) => b[1] - a[1]);
+  let onSum = 0;
+  let html = `<div class="pb-head"><small>Kraftwerk-Leistung${eff.estimated ? " (geschätzt)" : ""}</small><span><b>${eff.estimated ? "≈ " : ""}${de(gen, 0)}</b> <small>Segmente</small></span></div>`;
+  for (const [g, seg] of rows) {
+    const [label, flag] = PB_GROUPS[g] || [g, null];
+    const live = flag ? power[flag] : undefined;
+    if (live !== false) onSum += seg;
+    const w = Math.min(100, (seg / gen) * 100);
+    html += `<div class="pb-row ${live === false ? "off" : ""}" title="${esc(label)}: ${t(`bis zu ${de(seg, 1)} von ${de(gen, 0)} Segmenten`, `up to ${de(seg, 1)} of ${de(gen, 0)} segments`)}">
+      <span>${esc(label)}</span><span class="pb-segs" style="--seg:${100 / gen}%"><i style="width:${w}%"></i></span>
+      <span class="pb-val">${de(seg, Math.abs(seg % 1) > 0.05 ? 1 : 0)} Seg.</span><span class="pb-st">${live === undefined ? "" : live ? "an" : "aus"}</span></div>`;
+  }
+  const over = onSum > gen;
+  html += `<div class="pb-total">Volllast der eingeschalteten Systeme: <b class="${over ? "over" : ""}">${de(onSum, 1)} / ${de(gen, 0)}</b>
+    ${over ? ` – <span class="over">mehr als das Kraftwerk liefert, im Spiel verteilen</span>` : ""}</div>`;
+  html += `<div class="pb-src">${eff.custom ? "Eigene Ausstattung, Werte" : "Serienausstattung"} laut Star Citizen Wiki${d.version ? ` (Stand ${esc(d.version)})` : ""}, Schild-Modus.
+    ${eff.estimated ? "Mehrere Kraftwerke liefern im Spiel weniger als ihre Summe – die Leistung ist anteilig geschätzt. " : ""}Die aktuelle Verteilung liefert die Telemetrie nicht – einstellen nur im Spiel (Power Management).</div>`;
+  writeHTML($("#pb-view"), html);
+  set("pb-lo-state", eff.custom ? "eigene" : "Serie");
+  box.hidden = false;
+}
+
+// ------------------------------------------------------- power management
+// Each control shows the real state from the telemetry and sends the explicit on/off action
+// (not a blind toggle), so a click always does what the button says.
+const gearOut = (vs) => { const g = enumName(vs?.flight?.state?.gear, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"); return g ? g === "DEPLOYED" || g === "DEPLOYING" : undefined; };
+const vtolOn = (vs) => { const g = enumName(vs?.flight?.state?.vtol, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"); return g ? g === "DEPLOYED" || g === "DEPLOYING" : undefined; };
+const doorsOpen = (vs) => { const d = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_"); return d ? d === "OPENED" : undefined; };
+const doorsLocked = (vs) => { const d = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_"); return d ? d === "LOCKED" : undefined; };
+const CONTROLS = [
+  { id: "power", big: true, icon: "i-power", label: "Gesamt", state: (vs) => vs?.power?.powerplants, on: "v_power_set_on", off: "v_power_set_off" },
+  { id: "engines", big: true, icon: "i-thrust", label: "Triebwerke", state: (vs) => vs?.power?.engines, on: "v_power_set_thrusters_on", off: "v_power_set_thrusters_off" },
+  { id: "shields", big: true, icon: "i-shield", label: "Schilde", state: (vs) => vs?.power?.shield_generators, on: "v_power_set_shields_on", off: "v_power_set_shields_off" },
+  { id: "weapons", big: true, icon: "i-weapons", label: "Waffen", state: (vs) => vs?.power?.weapons, on: "v_power_set_weapons_on", off: "v_power_set_weapons_off" },
+  { id: "ready", icon: "i-ready", label: "Flugbereit", once: "v_flightready" },
+  { id: "lights", icon: "i-light", label: "Licht", state: (vs) => vs?.lights_enabled, on: "v_lights_on", off: "v_lights_off" },
+  { id: "gear", icon: "i-gear", label: "Fahrwerk", state: gearOut, on: "v_deploy_landing_system", off: "v_retract_landing_system", words: ["eingefahren", "ausgefahren"] },
+  { id: "vtol", icon: "i-vtol", label: "VTOL", state: vtolOn, on: "v_vtol_on", off: "v_vtol_off" },
+  { id: "doors", icon: "i-door", label: "Türen", state: doorsOpen, on: "v_open_all_doors", off: "v_close_all_doors", words: ["zu", "offen"] },
+  { id: "qt", icon: "i-quantum", label: "Quantum", once: "v_toggle_qdrive_engagement", word: "ein/aus" },
+  { id: "ping", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
+  { id: "lock", icon: "i-lock", label: "Schloss", state: doorsLocked, on: "v_lock_all_doors", off: "v_unlock_all_doors", words: ["offen", "verriegelt"] },
+  // mining card (box = where the button goes, msg = where its answer is shown)
+  { id: "m-flight", box: "#mine-modes", msg: "#mine-msg", icon: "i-ship", label: "Flugmodus", once: "v_set_flight_mode", word: "wechseln", opmode: "FLIGHT" },
+  { id: "m-scanmode", box: "#mine-modes", msg: "#mine-msg", icon: "i-scan", label: "Scanmodus", once: "v_set_scan_mode", word: "wechseln", opmode: "SCANNING" },
+  { id: "m-minemode", box: "#mine-modes", msg: "#mine-msg", icon: "i-ore", label: "Miningmodus", once: "v_set_mining_mode", word: "wechseln", opmode: "MINING" },
+  { id: "m-scan", box: "#mine-scan", msg: "#mine-msg", icon: "i-scan", label: "Scan", once: "v_scanning_trigger_scan", word: "auslösen" },
+  { id: "m-focus-dn", box: "#mine-scan", msg: "#mine-msg", label: "Fokus −", once: "v_dec_scan_focus_level", word: "Stufe" },
+  { id: "m-focus-up", box: "#mine-scan", msg: "#mine-msg", label: "Fokus +", once: "v_inc_scan_focus_level", word: "Stufe" },
+  { id: "m-ping", box: "#mine-scan", msg: "#mine-msg", icon: "i-ping", label: "Ping", once: "v_invoke_ping", word: "senden" },
+  { id: "m-laser", box: "#mine-laser", msg: "#mine-msg", icon: "i-laser", label: "Lasertyp", once: "v_toggle_mining_laser_type", word: "wechseln" },
+  { id: "m-mod1", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 1", once: "v_mining_use_consumable1", word: "aktivieren" },
+  { id: "m-mod2", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 2", once: "v_mining_use_consumable2", word: "aktivieren" },
+  { id: "m-mod3", box: "#mine-laser", msg: "#mine-msg", icon: "i-module", label: "Modul 3", once: "v_mining_use_consumable3", word: "aktivieren" },
+  { id: "m-jettison", box: "#mine-laser", msg: "#mine-msg", icon: "i-jettison", label: "Fracht abwerfen", once: "v_jettison_volatile_cargo",
+    word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
+  { id: "atc", icon: "i-atc", label: "Lande-/Startfreigabe", once: "v_atc_request", word: "bei ATC anfragen", wide: true },
+];
+let available = null; // action names the game offers (null = not loaded yet)
+let opMode = null; // operator mode of the seat (FLIGHT, SCANNING, MINING, ...)
+let lastVehicle = null;
+const pwEls = {};
+for (const c of CONTROLS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `pw ${c.big ? "" : "small"} ${c.wide ? "wide" : ""} off`;
+  b.innerHTML = `${c.icon ? `<svg class="ico"><use href="#${c.icon}"/></svg>` : ""}<span><b>${esc(c.label)}</b><span class="st">—</span></span>`;
+  b.hidden = true;
+  b.addEventListener("click", () => pressControl(c));
+  (c.box ? $(c.box) : c.big ? $("#pw-grid") : $("#pw-row")).appendChild(b);
+  pwEls[c.id] = b;
+}
+function pwMessage(text, cls = "", target = "#pw-msg") { const m = $(target); m.className = `pw-msg ${cls}`; m.textContent = text; }
+async function loadActions() {
+  try {
+    const d = await (await fetch("/actions")).json();
+    if (d.ok) { available = new Set(d.actions); set("pw-note", ""); }
+    else { available = null; set("pw-note", "Spiel nicht erreichbar"); }
+  } catch { available = null; }
+}
+async function pressControl(c) {
+  const b = pwEls[c.id];
+  if (b.classList.contains("pending")) return;
+  if (c.confirm && !confirm(c.confirm)) return;
+  const cur = c.once ? undefined : c.state(lastVehicle);
+  const action = c.once || (cur ? c.off : c.on);
+  b.classList.add("pending");
+  b.dataset.from = String(cur);
+  b.dataset.since = String(Date.now());
+  pwMessage(`${c.label}: sende …`, "", c.msg);
+  try {
+    const r = await (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" },
+                                             body: JSON.stringify({ action }) })).json();
+    pwMessage(`${c.label}: ${r.message}`, r.ok ? "ok" : "err", c.msg);
+    if (!r.ok || c.once) b.classList.remove("pending");
+  } catch {
+    pwMessage(`${c.label}: Bridge nicht erreichbar`, "err", c.msg);
+    b.classList.remove("pending");
+  }
+}
+function renderPower(vs) {
+  lastVehicle = vs;
+  for (const c of CONTROLS) {
+    const b = pwEls[c.id];
+    const st = c.once ? undefined : c.state(vs);
+    const offered = available ? (c.once ? available.has(c.once) : available.has(c.on) && available.has(c.off)) : true;
+    b.hidden = !vs || !offered || (!c.once && st === undefined);
+    if (b.hidden) continue;
+    // pending ends when the state flipped or after 3 s
+    if (b.classList.contains("pending") && !c.once &&
+        (String(st) !== b.dataset.from || Date.now() - Number(b.dataset.since) > 3000)) b.classList.remove("pending");
+    const cls = (c.once ? "pw small" : `pw ${c.big ? "" : "small"} ${st ? "on" : "off"}`) + (c.wide ? " wide" : "") +
+      (c.danger ? " danger" : "") + (c.opmode && opMode === c.opmode ? " on" : "");
+    const want = cls + (b.classList.contains("pending") ? " pending" : "");
+    if (b.className !== want) b.className = want;
+    const word = c.once ? (c.word || "auslösen") : c.words ? c.words[st ? 1 : 0] : st ? "an" : "aus";
+    const stEl = b.querySelector(".st");
+    if (stEl._src !== word) { stEl._src = word; stEl.textContent = word; }
+  }
+}
+loadActions();
+setInterval(loadActions, 60_000);
+
+function render(f) {
+  updateMode(f);
+  // mode badge with a little more detail
+  const loco = enumName(f.actor?.state?.locomotion, "ACTOR_LOCOMOTION_STATE_");
+  let badge = MODE_TEXT[mode];
+  if (mode === "foot" && loco === "EVA") badge = "EVA";
+  else if (mode === "foot" && loco === "SEATED") badge = "Mitfahrer";
+  else if (mode === "flight" && f.vehicle?.state?.flight?.state?.is_landed) badge = "Gelandet";
+  else if (mode === "flight" && enumName(f.vehicle?.state?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_") === "TRAVELING") badge = "Quantum-Sprung";
+  $("#mode-text").textContent = badge;
+
+  // --- header / game
+  set("seq", String(f.header?.sequence ?? "—"));
+  set("gstate", (GAME[enumName(f.game?.state, "GAME_STATE_")] || "—") + (f.game?.menu_open ? " · Menü offen" : ""));
+  const dbg = f.game?.debug;
+  set("perf", dbg ? `${de(num(dbg.fps) ?? 0, 0)} FPS · Ping ${de(num(dbg.network?.ping_ms) ?? 0, 0)} ms${dbg.shard_name ? " · " + dbg.shard_name : ""}` : "");
+
+  // --- actor
+  const a = f.actor;
+  card("card-vitals", !!a);
+  const st = a?.state;
+  set("player", st?.player_name || "—");
+  const hier = (st?.location?.hierarchy || []).map((l) => (l.display_name || "").trim()).filter(Boolean);
+  set("location", hier.length ? hier.slice(-2).join(" › ") : "—");
+  keyEls.location.title = hier.join(" › ");
+  if (st?.location) {
+    const armistice = !!st.location.armistice_zone;
+    set("zone", armistice ? "Waffenstillstand" : (st.location.jurisdiction?.display_name || "Offen"));
+    flag("zone-flag", "none");
+  } else set("zone", "—");
+  const uec = num(st?.uec_balance);
+  set("uec", uec ? de(uec, 0) : "—");
+  const cs = num(st?.crime_stat);
+  set("crime", ok(cs) ? String(cs) : "—");
+  flag("crime-flag", cs >= 3 ? "critical" : cs >= 1 ? "warning" : "none", cs >= 1 ? "▲ gesucht" : "");
+  set("loc-local", hier.length ? hier[hier.length - 1] : "—");
+  set("loc-path", hier.length > 1 ? hier.slice(0, -1).join(" › ") : "");
+  set("loc-zone", st?.location?.armistice_zone ? "Waffenstillstandszone" : "");
+  set("loc-juris", st?.location?.jurisdiction?.display_name || "—");
+  if (st) loadFaction(st.location?.jurisdiction?.display_name);
+  set("loc-loco", LOCO[enumName(st?.locomotion, "ACTOR_LOCOMOTION_STATE_")] || "—");
+  set("loc-uec", uec ? de(uec, 0) : "—");
+  set("loc-crime", ok(cs) ? String(cs) : "—");
+  card("card-location", !!a);
+  if (hier.length) loadResources(hier);
+  set("locomotion", LOCO[enumName(st?.locomotion, "ACTOR_LOCOMOTION_STATE_")] || "");
+  set("role", ROLE[enumName(st?.crew_role, "ACTOR_CREW_ROLE_")] || "—");
+
+  const v = a?.vitals;
+  const hp = num(v?.health?.current);
+  meter("m-health", gaugeFrac(v?.health), ok(hp) ? de(hp, 1) : "—",
+        level(hp, { warning: 50, danger: 25, critical: 10 }));
+  const ox = num(v?.oxygen?.current);
+  meter("m-oxygen", gaugeFrac(v?.oxygen), ok(ox) ? `${de(ox * 100, 0)} %` : "—",
+        level(ok(ox) ? ox * 100 : undefined, { warning: 50, danger: 25, critical: 10 }));
+  const hu = num(v?.hunger?.current), th = num(v?.thirst?.current);
+  meter("m-hunger", gaugeFrac(v?.hunger), ok(hu) ? `${de(hu, 1)} / ${de(num(v.hunger.max) ?? 0, 0)}` : "—");
+  meter("m-thirst", gaugeFrac(v?.thirst), ok(th) ? `${de(th, 1)} / ${de(num(v.thirst.max) ?? 0, 0)}` : "—");
+  const bt = num(v?.body_temperature?.current);
+  set("btemp", ok(bt) ? `${de(bt, 1)} °C` : "—");
+  flag("btemp-flag", level(bt, { warning: 35.5, danger: 35, critical: 34 }, { warning: 38, danger: 39, critical: 40 }),
+       ok(bt) && bt < 36 ? "▲ kalt" : "▲ heiß");
+  setHTML("hr", fmt(num(v?.heart_rate), 0, "BPM"));
+  setHTML("grav", fmt(num(v?.gravity), 2, "G"));
+  const pr = num(v?.pressure);
+  setHTML("press", ok(pr) ? fmt(pr * 1013.25, 0, "hPa") : "—");
+  const ix = num(v?.intoxication_level);
+  set("intox", ok(ix) ? INTOX[Math.max(0, Math.min(3, ix))] : "—");
+
+  const env = a?.environment;
+  const ext = num(env?.external_temperature);
+  set("ext", ok(ext) ? `${de(ext, 1)} °C` : "—");
+  flag("ext-flag", level(ext, { warning: -20 }, { warning: 40 }), ok(ext) && ext < 0 ? "▲ kalt" : "▲ heiß");
+  const rad = num(env?.ambient_radiation_rate);
+  set("rad", ok(rad) ? de(rad, 3) : "—");
+  flag("rad-flag", level(rad, null, { warning: 0.3, danger: 0.7, critical: 1.5 }));
+  if (env) {
+    set("breath", env.breathable_atmosphere ? "atembar" : "nicht atembar");
+    flag("breath-flag", env.breathable_atmosphere ? "none" : "warning", "▲ Helm");
+  } else { set("breath", "—"); flag("breath-flag", "none"); }
+
+  // --- contract
+  const c = st?.tracked_contract?.details;
+  if (c) rememberMission(c);
+  liveContract = c || null;
+  renderContract();
+
+  // --- vehicle
+  const vs = f.vehicle?.state;
+  const hasVeh = !!vs;
+  seatNow = hasVeh;
+  card("card-power", hasVeh);
+  renderPower(vs);
+  for (const id of ["card-flight", "card-integrity", "card-sys"]) card(id, hasVeh);
+  set("ship", vs ? [vs.manufacturer, vs.name].filter(Boolean).join(" · ") || "—" : "—");
+  loadVehicleImage(vs);
+  loadPowerBudget(vs);
+  opMode = enumName(f.actor?.state?.operator_mode, "ACTOR_OPERATOR_MODE_") || null;
+  set("mine-mode", vs && opMode ? OPMODE[opMode] || opMode : "");
+  const mineCard = document.getElementById("card-mining");
+  if (mineCard.dataset.optional) {
+    // in the normal views only for mining ships, or on foot where something can be mined (FPS)
+    const miner = !!vs && !!pbData && (/mining/i.test(pbData.role || "") || "WeaponMining" in (pbData.groups || {}));
+    mineCard.hidden = mode === "foot" ? !resData : !miner;
+  }
+  if (pbData && (!lastPbRender || performance.now() - lastPbRender > 500)) { lastPbRender = performance.now(); renderPowerBudget(vs); }
+  const ins = vs?.flight?.instruments;
+  const spd = num(ins?.speed);
+  const [spdNum, spdUnit] = speedText(spd);
+  set("speed", spdNum);
+  set("speed-unit", spdUnit);
+  const alt = num(ins?.altitude), ralt = num(ins?.radar_altitude);
+  const space = (x) => !ok(x) || Math.abs(x) >= 1e6;
+  setHTML("alt", space(alt) ? "—" : alt >= 1e4 ? fmt(alt / 1000, 1, "km") : fmt(alt, 0, "m"));
+  setHTML("ralt", space(ralt) ? "—" : fmt(ralt, 0, "m"));
+  // where the signature calculator looks: the game sends the altitude only near a planet or moon
+  const place = vs ? (space(alt) ? "space" : "surface") : loco === "EVA" ? "space" : resData ? "surface" : null;
+  if (place !== sigPlace) { sigPlace = place; renderSig(); }
+  let vsi = num(ins?.vertical_speed_indicator);
+  if (ok(vsi) && Math.abs(vsi) < 0.05) vsi = 0;
+  setHTML("vsi", fmt(vsi, 1, "m/s"));
+  setHTML("heading", fmt(num(ins?.heading), 0, "°"));
+  setHTML("g", fmt(num(ins?.g_meter?.current), 1, "G"));
+  setHTML("gmax", fmt(num(ins?.g_meter?.max), 1, "G"));
+  const mm = vs?.master_mode;
+  set("mode", mm ? `${MODE[enumName(mm.mode, "VEHICLE_MASTER_MODE_")] || "—"}${mm.spooled ? "" : " …"}` : "—");
+  keyEls.mode.title = mm && !mm.spooled ? "Moduswechsel läuft" : "";
+  set("gear", GEAR[enumName(vs?.flight?.state?.gear, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_")] || "—");
+  set("lights", vs ? (vs.lights_enabled ? "an" : "aus") : "—");
+  const door = enumName(vs?.doors?.open_state, "DOOR_OPEN_STATE_");
+  const lock = enumName(vs?.doors?.lock_state, "DOOR_LOCK_STATE_");
+  set("doors", door ? `${door === "OPENED" ? "offen" : "zu"}${lock === "LOCKED" ? " · verriegelt" : ""}` : "—");
+  set("hull-short", pct(num(vs?.health)));
+  document.getElementById("shield-box").hidden = !vs?.shields;
+  set("landed", vs?.flight?.state ? (vs.flight.state.is_landed ? "gelandet" : "in der Luft") : "—");
+
+  if (ok(spd) && Date.now() - lastSample >= 200) {
+    lastSample = Date.now();
+    history.push({ t: lastSample, v: spd });
+  }
+
+  // integrity
+  const lowStd = { warning: 50, danger: 25, critical: 10 };
+  const sh = vs?.shields;
+  const total = num(sh?.level);
+  const totalEl = document.getElementById("f-total");
+  totalEl.querySelector(".v").textContent = pct(total);
+  const faces = sh?.faces || [];
+  const shBox = document.getElementById("shield-box");
+  const nFaces = String(faces.length || 4);
+  if (shBox.dataset.faces !== nFaces) shBox.dataset.faces = nFaces;
+  set("shield-total-k", faces.length === 1 ? "Rundumschild" : "Schilde gesamt");
+  if (faces.length === 1) {
+    totalEl.querySelector(".bar").style.width = ok(total) ? `${Math.max(0, Math.min(1, total)) * 100}%` : "0";
+    totalEl.dataset.s = level(ok(total) ? total * 100 : undefined, lowStd);
+  }
+  [["f-front", 0], ["f-back", 1], ["f-left", 2], ["f-right", 3]].forEach(([id, i]) => {
+    const el = document.getElementById(id);
+    const r = num(faces[i]);
+    el.querySelector(".v").textContent = pct(r);
+    el.querySelector(".bar").style.width = ok(r) ? `${Math.max(0, Math.min(1, r)) * 100}%` : "0";
+    el.dataset.s = level(ok(r) ? r * 100 : undefined, lowStd);
+  });
+  const hull = num(vs?.health);
+  meter("m-hull", hull, pct(hull), level(ok(hull) ? hull * 100 : undefined, lowStd));
+  const h2 = num(ins?.hydrogen_fuel), qf = num(ins?.quantum_fuel);
+  meter("m-h2", h2, pct(h2), level(ok(h2) ? h2 * 100 : undefined, { warning: 50, danger: 20 }));
+  meter("m-qf", qf, pct(qf), level(ok(qf) ? qf * 100 : undefined, { warning: 50, danger: 20 }));
+  const br = num(ins?.boost?.reserves);
+  meter("m-boost", br, ok(br) ? `${pct(br)}${ins.boost.engaged ? " · aktiv" : ""}` : "—",
+        ins?.boost?.critical ? "critical" : "none");
+
+  // quantum
+  const qt = vs?.quantum_travel;
+  card("card-qt", !!qt);
+  const qs = enumName(qt?.state, "QUANTUM_TRAVEL_STATE_");
+  set("qt-state", QT[qs] || "—");
+  set("qt-dest", qt?.destination?.display_name || "—");
+  set("qt-eta", qs === "TRAVELING" ? duration(num(qt?.eta_seconds)) : "—");
+  set("qt-dist", qs === "TRAVELING" ? distance(num(qt?.remaining_distance_m)) : "—");
+  meter("m-qspool", num(qt?.spool_ratio), pct(num(qt?.spool_ratio)));
+  meter("m-qcal", num(qt?.calibration_ratio), pct(num(qt?.calibration_ratio)));
+
+  // systems
+  const an = vs?.annunciators;
+  $("#ann").hidden = hasVeh && !an;
+  for (const k of ANN_KEYS) {
+    const [cls, word] = ANN_STATE[enumName(an?.[k], "ANNUNCIATOR_STATE_")] || ["off", "—"];
+    const el = annEls[k];
+    if (el.className !== cls) el.className = cls;
+    const span = el.lastChild;
+    if (span._src !== word) { span._src = word; span.textContent = word; }
+  }
+  const pw = vs?.power;
+  for (const [k] of POWER) powerEls[k].className = !pw ? "chip off" : pw[k] ? "chip on" : "chip bad";
+  const fs = vs?.flight?.settings;
+  for (const [k] of IFCS) {
+    const av = fs?.[k];
+    ifcsEls[k].className = !av ? "chip off" : !av.enabled ? "chip na" : av.active ? "chip on" : "chip off";
+    ifcsEls[k].title = !av ? "" : !av.enabled ? "nicht verfügbar" : av.active ? "an" : "aus";
+  }
+
+  // weapons
+  const w = f.weapons;
+  card("card-wpn", !!w);
+  const wc = document.getElementById("card-wpn");
+  if (wc.dataset.optional) wc.hidden = !w; // only when weapon controls exist (e.g. turret on foot, armed vehicle)
+  set("preset", w?.preset_name || "—");
+  const list = w?.weapons || [];
+  set("wready", w ? `${list.filter((x) => x.ready_to_fire).length} / ${list.length}` : "—");
+  const cm = (type) => { const e = (w?.countermeasures || []).find((x) => x.type === type); return e ? String(e.amount ?? 0) : "—"; };
+  set("decoy", cm("COUNTERMEASURE_TYPE_DECOY"));
+  set("noise", cm("COUNTERMEASURE_TYPE_NOISE"));
+  renderWeaponList(list);
+
+  for (const e of f.events?.events || []) logEvent(e.type);
+}
+
+// ----------------------------------------------------------- connection
+const CONN = {
+  connected: ["good", "Verbunden"], connecting: ["warning", "Verbinde …"], waiting: ["warning", "Warte auf Spiel"],
+  auth: ["critical", "Passphrase falsch"], nopass: ["warning", "Passphrase fehlt"], error: ["critical", "Fehler"], starting: ["warning", "Starte …"],
+  bridge: ["critical", "Bridge offline"], stale: ["warning", "Keine Daten"],
+};
+let connState = "starting", lastFrameAt = 0;
+function showConn(state, detail = "") {
+  connState = state;
+  const [s, label] = CONN[state] || ["warning", state];
+  $("#conn").dataset.s = s;
+  $("#conn-text").textContent = label;
+  $("#conn-detail").textContent = detail;
+  const needPass = state === "nopass" || state === "auth";
+  $("#card-pass").hidden = !needPass;
+  if (needPass && state === "auth") { const m = $("#pass-msg"); m.className = "pass-msg err"; m.textContent = detail; }
+}
+$("#pass-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#pass-msg");
+  msg.className = "pass-msg";
+  msg.textContent = "Gespeichert – verbinde …";
+  try {
+    const r = await fetch("/passphrase", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ passphrase: $("#pass-input").value.trim() }) });
+    if (!r.ok) throw new Error(r.status === 403 ? "Nur am PC mit dem Spiel möglich." : "Ungültige Passphrase.");
+  } catch (err) { msg.className = "pass-msg err"; msg.textContent = err.message; }
+});
+
+let pending = null, lastChart = 0;
+function connect() {
+  const es = new EventSource("/events");
+  es.addEventListener("status", (e) => {
+    const st = JSON.parse(e.data);
+    showConn(st.state, st.state === "connected" ? "" : st.detail);
+  });
+  es.addEventListener("frame", (e) => { pending = e.data; lastFrameAt = Date.now(); });
+  es.onerror = () => showConn("bridge", "bridge.py läuft nicht – neu verbinden …");
+}
+applyMode("idle");
+$("#mode-text").textContent = MODE_TEXT.idle;
+connect();
+
+// Render on animation frames: never more often than the screen refreshes.
+function loop() {
+  if (pending) {
+    const data = pending;
+    pending = null;
+    try {
+      render(JSON.parse(data));
+      if (connState === "stale") showConn("connected");
+    } catch (err) { console.error(err); }
+  }
+  if (connState === "connected" && lastFrameAt && Date.now() - lastFrameAt > 2000) showConn("stale", "Seit über 2 s kein Frame.");
+  if (Date.now() - lastChart >= 250) { lastChart = Date.now(); drawChart(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ------------------------------------------------------------- masonry
+const ROW_PX = 2, GAP_PX = 14;
+function fitCard(cardEl) {
+  if (cardEl.hidden) return;
+  const h = cardEl.getBoundingClientRect().height;
+  const span = `span ${Math.max(1, Math.ceil((h + GAP_PX) / ROW_PX))}`;
+  if (cardEl.style.gridRowEnd !== span) cardEl.style.gridRowEnd = span;
+}
+// Fit in a later task, not inside the observer callback: changing the row span there triggers a
+// new resize in the same frame ("ResizeObserver loop completed ..."). A timer rather than
+// requestAnimationFrame, which stops in background tabs and left the layout stale.
+const pendingFit = new Set();
+let fitQueued = false;
+const masonry = new ResizeObserver((entries) => {
+  entries.forEach((e) => pendingFit.add(e.target));
+  if (fitQueued) return;
+  fitQueued = true;
+  setTimeout(() => { fitQueued = false; pendingFit.forEach(fitCard); pendingFit.clear(); }, 0);
+});
+document.querySelectorAll("main > .card").forEach((c) => { masonry.observe(c); fitCard(c); });
+
+</script>
+</body>
+</html>

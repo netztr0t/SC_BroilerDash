@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+generated/
+passphrase.txt
+*.log
+build-out/
+build-assets/
+/signatures.json
