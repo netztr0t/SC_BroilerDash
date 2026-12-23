@@ -16,11 +16,12 @@ New-Item -ItemType Directory -Force generated | Out-Null
 if ($LASTEXITCODE) { throw "protoc failed" }
 
 & $py tools\make_icon.py build-assets\icon.ico
+Set-Content -Encoding ascii build-assets\version.txt $Version  # the Update button compares it with the latest release
 
 # standalone app: Python, gRPC and the web page in one folder
 $root = $PSScriptRoot
 & $py -m PyInstaller --noconfirm --clean --onedir --console --name SC-Telemetrie `
-    --icon "$root\build-assets\icon.ico" --paths "$root\generated" --add-data "$root\web;web" `
+    --icon "$root\build-assets\icon.ico" --paths "$root\generated" --add-data "$root\web;web" --add-data "$root\build-assets\version.txt;." `
     --hidden-import sc.game.telemetry.v1.api_pb2 --hidden-import sc.game.telemetry.v1.api_pb2_grpc `
     --hidden-import sc.game.telemetry.v1.types_pb2 `
     --distpath build-out\dist --workpath build-out\work --specpath build-out bridge.py

@@ -10,6 +10,7 @@ if not exist ".venv\Scripts\python.exe" (
   py -m venv .venv || goto :error
   ".venv\Scripts\python.exe" -m pip install -q -r requirements.txt || goto :error
 )
+".venv\Scripts\python.exe" -c "import cryptography, segno" 2>nul || ".venv\Scripts\python.exe" -m pip install -q -r requirements.txt
 if not exist "generated\sc\game\telemetry\v1\api_pb2_grpc.py" (
   echo Erzeuge gRPC-Code aus den Proto-Dateien ...
   if not exist generated mkdir generated
@@ -22,8 +23,8 @@ if /i "%~1"=="--mock" (
 )
 
 start "" http://localhost:8742/
-".venv\Scripts\python.exe" bridge.py %*
-goto :eof
+rem one line: cmd reads this file while it runs, and an update may replace it meanwhile
+".venv\Scripts\python.exe" bridge.py %* & exit /b
 
 :error
 echo Einrichtung fehlgeschlagen.

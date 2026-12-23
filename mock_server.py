@@ -243,11 +243,17 @@ def build_frame(seq: int, now: float, start: float, over: dict | None = None) ->
                 if key in over:
                     for name in fields:
                         setattr(pw, name, over[key])
+        if "nav" in over:
+            vs.master_mode.mode = t.VEHICLE_MASTER_MODE_NAVIGATION if over["nav"] else t.VEHICLE_MASTER_MODE_SCM
+            vs.master_mode.spooled = now - over["nav_at"] > 2
+        if "coupled" in over:
+            fl.settings.ifcs_coupled.active = over["coupled"]
         if "lights" in over:
             vs.lights_enabled = over["lights"]
         if "gear" in over:
-            fl.state.gear = (t.VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED if over["gear"]
-                             else t.VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED)
+            moving = now - over["gear_at"] < 3  # like the game: the gear needs a moment
+            fl.state.gear = getattr(t, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_" + (
+                ("DEPLOYING" if moving else "DEPLOYED") if over["gear"] else ("RETRACTING" if moving else "RETRACTED")))
         if "doors" in over:
             vs.doors.open_state = (t.VehicleDoorState.DOOR_OPEN_STATE_OPENED if over["doors"]
                                    else t.VehicleDoorState.DOOR_OPEN_STATE_CLOSED)
@@ -274,6 +280,8 @@ class Service(api_pb2_grpc.GameTelemetryServiceServicer):
         "v_deploy_landing_system": ("gear", True), "v_retract_landing_system": ("gear", False),
         "v_open_all_doors": ("doors", True), "v_close_all_doors": ("doors", False),
         "v_lock_all_doors": ("locked", True), "v_unlock_all_doors": ("locked", False),
+        "v_master_mode_set_nav": ("nav", True), "v_master_mode_set_scm": ("nav", False),
+        "v_ifcs_vector_decoupling_off": ("coupled", True), "v_ifcs_vector_decoupling_on": ("coupled", False),
         "v_flightready": ("power", True), "v_self_destruct": None, "v_eject": None,
         "v_atc_request": None, "v_toggle_qdrive_engagement": None, "v_invoke_ping": None,
         "v_set_flight_mode": None, "v_set_scan_mode": None, "v_set_mining_mode": None,
@@ -332,6 +340,7 @@ class Service(api_pb2_grpc.GameTelemetryServiceServicer):
         if effect:
             key, value = effect
             self.over[key] = value
+            self.over[f"{key}_at"] = now
             if key == "power" and value:  # power on brings the subsystems back
                 for sub in ("engines", "shields", "weapons"):
                     self.over.pop(sub, None)

@@ -3,6 +3,8 @@ grpcio-tools==1.86.1
 protobuf==7.37.1
 # QR code for the tablet access
 segno==1.6.6
+# https for the tablet access (own certificate, see lan_tls.py)
+cryptography==51.0.1
 # optional: reading the mining scan number off the screen (Windows only)
 pillow==13.0.0
 winrt-runtime==4.2.1

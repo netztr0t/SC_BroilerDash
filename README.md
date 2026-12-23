@@ -53,6 +53,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
 | **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen und (außer bei der Rüstung) Bildern aus dem Wiki |
 | **Raffinerie** | deine Raffinerieaufträge: was wo abgegeben ist, Countdown bis fertig, Fertigmeldung des Spiels hakt ab |
+| **Notizbuch** | Nachschlagen beim Spielen; bisher Kategorie *Med*: alle Medpens mit Bild, wann man sie nimmt und was sie bewirken |
 | **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
 | **Ereignisse, Verlauf** | Ereignisprotokoll, Tempo der letzten 60 s |
 
@@ -95,6 +96,10 @@ start.bat
 `start.bat` richtet beim ersten Mal die Python-Umgebung ein, erzeugt den gRPC-Code und öffnet http://localhost:8742/.
 Die Passphrase kann auch in eine Datei `passphrase.txt` (eine Zeile) neben `bridge.py` – diese Datei wird nie
 eingecheckt.
+
+**Aktualisieren:** In der PC-Ansicht oben rechts auf **Update** klicken. Das Dashboard holt den neuesten Stand von GitHub
+und startet sich bei Bedarf selbst neu. Selbst geänderte Dateien überschreibt es nie, es meldet sie stattdessen. In der
+installierten Version zeigt der Knopf, ob es einen neueren Installer gibt.
 
 Ohne Spiel ausprobieren: `start.bat --mock` spielt eine Schleife mit Testdaten ab (Start, Quantum-Sprung, Gefecht,
 Scannen, Abbau, zu Fuß, Bodenfahrzeug).
@@ -171,7 +176,7 @@ ist auf *Zu Fuß* und *Abbau* an.
 
 **Herstellerfarben:** Im Schiff übernimmt das Dashboard die Farbe der Cockpit-Bildschirme des Herstellers, z. B. Drake
 bernstein, Argo gold, Anvil mint, RSI violett, Origin blauviolett, Aegis stahlblau. Zu Fuß und bei unbekannten
-Herstellern bleibt es cyan. Warn- und Alarmfarben bleiben überall gleich. Bei Drake-Schiffen und -Fahrzeugen liegt zusätzlich eine Schmutzschicht über dem Bildschirm (Staub, Schmierer, Kratzer); Klicks gehen durch sie hindurch.
+Herstellern bleibt es cyan. Warn- und Alarmfarben bleiben überall gleich. Über dem Bildschirm liegt eine leichte Schmutzschicht (Staub, Schmierer, Kratzer); Klicks gehen durch sie hindurch. Bei Drake-Schiffen und -Fahrzeugen hat sie am PC ein eigenes, staubigeres Aussehen.
 
 Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen nicht flackert, wartet es dafür
 0,8 s auf stabile Daten.
@@ -207,13 +212,27 @@ Das Dashboard wechselt von selbst die Ansicht. Damit es beim Ein- und Aussteigen
 
 Die Schalter lösen Spielaktionen aus, dafür muss *Game Telemetry Actions* eingeschaltet sein:
 - in der **Schalterleiste** rechts: Lande-/Startfreigabe beim ATC, Energie gesamt, Triebwerke, Fahrwerk, VTOL, Licht, Türen
-- in der Kachel: Schilde und Waffen, Flugbereit, Schloss, Quantum und Ping
+- in der Kachel: Schilde und Waffen, Flugbereit, Schloss, Quantum, NAV-Modus, Coupled und Ping
+
+Jede Taste zeigt, was das Spiel meldet:
+
+| Anzeige | Bedeutung |
+|---|---|
+| Lampe grün / rot | an / aus (bei allen Herstellern gleich) |
+| Lampe blinkt, „fährt aus“, „wechselt“ | ist gerade dabei |
+| keine Lampe | Das Spiel meldet für diese Funktion keinen Zustand (z. B. Gimbal, Staffelfeuer) |
+| gestrichelt mit **?**, „unbekannt“ | Zustand unbekannt, z. B. weil die Verbindung weg ist |
+| ausgegraut, „n. v.“ | Dieses Schiff oder dieser Sitz hat die Funktion nicht |
+| „sende …“, „wartet …“ | Befehl ist unterwegs |
+| rot, „keine Änderung“ oder „ging nicht“ | Der Befehl hat nichts bewirkt |
 
 - Das Spiel nimmt Aktionen nur an, wenn sein Fenster aktiv ist und du im passenden Sitz sitzt. Deshalb holt das
   Dashboard das Spielfenster vor jeder Aktion kurz nach vorn. Am bequemsten bedienst du es vom Tablet oder Handy aus,
   siehe [Tablet oder Handy](#tablet-oder-handy).
 - Selbstzerstörung und Schleudersitz sind gesperrt. CIG begrenzt die Zahl der Aktionen stark; sie sind für Eingaben
   des Spielers gedacht, nicht für Automatisierung.
+- **Energie** steht bei Schiffen nur auf *an*, wenn auch die Triebwerke an sind. Ein abgeschaltetes Schiff meldet sein
+  Kraftwerk weiter als *an*; das Dashboard zeigt dann *Standby*, und ein Druck schaltet beides ein.
 - Das **Energiebudget** ist eingeklappt: Die Kopfzeile „Kraftwerk-Leistung“ zeigt die Segmente und bei Bedarf
   „⚠ Überlast“; ein Klick klappt es auf (der Zustand wird gemerkt). Es zeigt die Leistung des Kraftwerks und den Bedarf je System bei Volllast. Die Werte gelten für
   die Serienausstattung laut Wiki.
@@ -294,7 +313,8 @@ Voraussetzungen für das Auto-Lesen:
 - Das Spielfenster ist im Vordergrund, und du sitzt in einem Fahrzeug.
 - Eine Dashboard-Seite mit Häkchen ist offen. Schließt du sie, hört das Lesen nach wenigen Sekunden auf.
 
-> Das Auto-Lesen ist mit nachgebauten Testbildern geprüft. Sieht das HUD in deinem Schiff anders aus und wird nichts
+> Das Scan-Feld ist an echten Bildern eines bernsteinfarbenen HUDs geprüft (3440 × 1440), andere
+> Auflösungen mit umgerechneten Bildern (900p bis 4K; ab 1080p zuverlässig), andere HUDs nur an nachgebauten Testbildern. Sieht das HUD in deinem Schiff anders aus und wird nichts
 > erkannt, zeigt die Statuszeile z. B. „Scan-Ergebnis halb gelesen“. Ein Screenshot davon hilft beim Anpassen.
 
 **Bruch-Rechner.** Sagt, ob deine Laser einen Stein knacken, und mit wie viel Prozent Laserleistung.
@@ -350,6 +370,48 @@ und die Maus im Spiel; die Schalter funktionieren vom Tablet aus genauso.
 - **Neuer Schlüssel** sperrt alle bisherigen Geräte aus.
 - Passphrase und Tablet-Schalter lassen sich nur am PC ändern.
 - Die Freigabe bleibt nach einem Neustart an, bis du sie ausschaltest. Der Knopf *Tablet* ist grün, solange sie an ist.
+- Reißt die Verbindung ab, verbindet sich das Tablet von selbst neu.
+
+**Tablet-Layout.** Tablets im Querformat (ab 960 px Breite) bekommen automatisch ein eigenes Layout, ausgelegt auf ein
+Galaxy Tab A 10.1 (1280 × 800). Es ist aufgebaut wie ein Cockpit: in der Mitte ein Bildschirm, ringsum feste Tasten.
+
+- **Bildschirm:** zeigt nur, was in der Phase zählt, so groß wie möglich. Der Auftrag steht immer oben links.
+- **Rahmen:** eine durchgehende Metallplatte, der Bildschirm ist der Ausschnitt darin. Oben sitzt über jeder Karte ein LCD.
+- **LCD links:** immer die Gesundheit, daneben der Sauerstoff. Wird ein anderer Wert kritisch (Hunger, Durst, Körpertemperatur,
+  Puls, Rausch, Strahlung), zeigt das zweite Feld ihn rot und blinkend; mehrere wechseln sich ab.
+- **LCD rechts:** der Ort mit Jurisdiktion und Waffenstillstand, dazu Außentemperatur, Strahlung, Atemluft und Schwerkraft.
+  Warnungen stehen hell auf dunkel.
+- **Links außen:** zehn LEDs für den Schild, je 10 %. Sieben blaue, die letzten drei rot; unter 30 % blinken die roten.
+  Dunkel heißt: Schild aus oder keine Daten.
+- **Tasten links:** die Bildschirme der Aufgabe, beim Abbau etwa *Suchen*, *Brechen* und *Laderaum*. *Auto* wählt den
+  passenden selbst. Tippst du einen an, bleibt er stehen, bis du wieder *Auto* drückst. Blinkt eine andere Taste gelb,
+  würde *Auto* gerade dorthin wechseln. *Aufgabe* wechselt zwischen Zu Fuß, Kampf, Abbau, Bergung und Fracht; dort liegen
+  auch *Bildschirm anpassen* und *Ansicht & App* (*Automatisch*, *Desktop* oder *Tablet* je Gerät).
+- **Tasten unten:** die Schalter zum Bildschirm. **Tasten rechts:** die Schiffsfunktionen, immer gleich.
+- **Quantum-Sprung:** *Auto* zeigt währenddessen den Bildschirm *Quantum* und danach wieder den passenden.
+  Auch ein festgehaltener *Flug* macht so lange Platz.
+- Langes Tippen auf eine Taste oder einen Wert erklärt, was er bedeutet.
+
+Beim Abbau schaltet *Auto* so um: Mining-Modus oder ein Stein im Scan → *Brechen*. Scan-Modus, eine neue Radar-Signatur
+oder 45 Sekunden ohne Stein → *Suchen*. Stein und Signatur erkennt es nur mit eingeschaltetem *Auto-Lesen*.
+
+![Tablet-Layout im Kampf](docs/bilder/tablet-kampf.webp)
+![Tablet-Layout beim Abbau](docs/bilder/tablet-abbau.webp)
+
+**Als App, Display bleibt an.** Android erlaubt beides nur auf einer sicheren Seite (https). Deshalb stellt das
+Dashboard ein eigenes Zertifikat aus, das du einmal auf dem Tablet installierst:
+
+1. Am Tablet *Aufgabe → Ansicht & App* öffnen und **Zertifikat laden** antippen.
+2. Die Datei öffnen und als Verwendung **VPN und Apps** wählen. Android verlangt dafür eine Displaysperre (PIN oder
+   Muster). Der SHA-256-Fingerabdruck muss mit dem am PC (Knopf *Tablet*) übereinstimmen.
+3. **Sichere Seite öffnen** antippen.
+4. Dort unter *Aufgabe → Ansicht & App* auf **Installieren** tippen, oder im Chrome-Menü *App installieren*.
+
+- Das Zertifikat gilt nur für Adressen im Heimnetz. Sein geheimer Schlüssel bleibt auf deinem PC
+  (`%LOCALAPPDATA%\SC-Telemetrie\tls`).
+- Gib dem PC im Router eine **feste IP-Adresse**. Ändert sie sich, musst du den QR-Code neu scannen und die App neu
+  installieren; das Zertifikat bleibt gültig.
+- Ohne Zertifikat geht alles andere trotzdem, auch das Vollbild (*Aufgabe → Ansicht & App → Vollbild*).
 
 ---
 

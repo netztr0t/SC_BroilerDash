@@ -35,6 +35,17 @@ def draw(size: int) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
+def web_icons(folder: Path) -> None:
+    """The icons of the installable web app (checked in under web/)."""
+    for n in (192, 512):
+        draw(n).save(folder / f"icon-{n}.png", optimize=True)
+    # maskable: Android cuts its own shape, so the mark sits on a full square inside the safe zone
+    img = Image.new("RGBA", (512, 512), BG)
+    mark = draw(360)
+    img.alpha_composite(mark, (76, 76))
+    img.convert("RGB").save(folder / "icon-maskable-512.png", optimize=True)
+
+
 def main(out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     sizes = [16, 24, 32, 48, 64, 128, 256]
@@ -45,4 +56,7 @@ def main(out: Path) -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--web"]:
+        web_icons(Path(__file__).resolve().parent.parent / "web")
+        sys.exit()
     main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build-assets/icon.ico"))

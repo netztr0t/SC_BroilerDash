@@ -35,6 +35,11 @@ HERE = Path(__file__).resolve().parent
 BUNDLE = Path(getattr(sys, "_MEIPASS", HERE))  # where bundled files (web/) live
 sys.path.insert(0, str(HERE / "generated"))
 
+import updater  # noqa: E402
+
+if __name__ == "__main__" and not FROZEN and updater.CHILD not in os.environ:
+    sys.exit(updater.supervise())  # this process only watches; the bridge runs in a child it can restart
+
 import grpc  # noqa: E402
 from google.protobuf.json_format import MessageToDict  # noqa: E402
 
@@ -54,6 +59,7 @@ class Hub:
     def __init__(self) -> None:
         self._cond = threading.Condition()
         self._version = 0
+        self._events: list[tuple[int, list[str]]] = []  # the last game events with their frame, for clients that skip frames
         self.frame_json: str | None = None
         self.status_json: str = json.dumps({"state": "starting", "detail": ""})
 
@@ -61,7 +67,15 @@ class Hub:
         with self._cond:
             self.frame_json = json.dumps(frame, separators=(",", ":"))
             self._version += 1
+            types = [e.get("type", "") for e in (frame.get("events") or {}).get("events") or []]
+            if types:
+                self._events = [*self._events, (self._version, types)][-30:]
             self._cond.notify_all()
+
+    def missed_events(self, after: int, before: int) -> list[str]:
+        """Game events of the frames between two that a client got."""
+        with self._cond:
+            return [t for version, types in self._events if after < version < before for t in types]
 
     def publish_status(self, state: str, detail: str = "") -> None:
         with self._cond:
@@ -836,6 +850,7 @@ ALLOWED_ACTIONS = {
     "v_deploy_landing_system", "v_retract_landing_system",
     "v_open_all_doors", "v_close_all_doors", "v_lock_all_doors", "v_unlock_all_doors",
     "v_vtol_on", "v_vtol_off",
+    "v_master_mode_set_nav", "v_master_mode_set_scm", "v_ifcs_vector_decoupling_on", "v_ifcs_vector_decoupling_off",
     # toggles: for vehicles the game sends no state for (e.g. Greycat UTV)
     "v_power_toggle_thrusters", "v_toggle_landing_system", "v_vtol_toggle", "v_lights", "v_light_amplification_toggle",
     "v_toggle_all_doors",
@@ -1467,6 +1482,7 @@ class ScanReader:
         self.rock_why = ""             # why the last look at the panel gave nothing
         self.hold: dict | None = None  # the cargo list under the scan panel (some ships show it), read now and then
         self._geo: dict | None = None  # where the last panel's rows are, for the slower read of what is under them
+        self._reach = 8.7  # from the labels' left edge to the end of the value column, in row distances; measured again on every read
         self._engine = None
         self._error = None
         self._thread: threading.Thread | None = None
@@ -1525,13 +1541,12 @@ class ScanReader:
 
         keep "white": only white text survives (the orange and blue HUD drops out).
         keep "bright": any bright text, whatever its colour (orange labels, red or green numbers too)."""
-        import asyncio
         from PIL import Image, ImageChops, ImageOps
-        from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat
-        from winrt.windows.storage.streams import DataWriter
         r, g, b = img.convert("RGB").split()
         if keep == "white":
             lo, cut = ImageChops.darker(ImageChops.darker(r, g), b), 125  # white stays bright, orange/blue get dark
+        elif keep == "strokes":  # letters without what is behind them (see _strokes)
+            lo, cut = self._stretch(self._strokes(img, 14 * win_h / 1440), 25, 140), 110
         elif keep == "gray":  # plain brightness: tiny digits with coloured fringes keep their strokes
             lo, cut = img.convert("L"), 150
         else:
@@ -1546,9 +1561,16 @@ class ScanReader:
             lo = ImageOps.invert(lo.resize((w, h), Image.LANCZOS))
         else:
             lo = lo.resize((w, h), Image.BILINEAR).point(lambda v: 0 if v > cut else 255)  # black text on white
+        return self._ocr_gray(lo, scale)
+
+    def _ocr_gray(self, img, scale: float = 1.0) -> list[list[dict]]:
+        """Windows' text recognition on a grey picture; boxes divided by scale."""
+        import asyncio
+        from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat
+        from winrt.windows.storage.streams import DataWriter
         writer = DataWriter()
-        writer.write_bytes(lo.tobytes())
-        bmp = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.GRAY8, w, h)
+        writer.write_bytes(img.tobytes())
+        bmp = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.GRAY8, img.width, img.height)
         result = asyncio.run(self._engine.recognize_async(bmp))
         out = []
         for line in result.lines:
@@ -1706,6 +1728,14 @@ class ScanReader:
             found = [w for w in words if self._like(re.sub(r"[\d.,:%]+$", "", w["t"]), wanted)]
             if found:
                 labels[key] = found
+        if "mass" not in labels and "res" in labels and "inst" in labels:
+            # the short word went missing, as small letters do: its place follows from the other two
+            labels["mass"] = []
+            for a in labels["res"]:
+                for b in labels["inst"]:
+                    d = b["cy"] - a["cy"]
+                    if a["h"] * 1.2 < d < a["h"] * 4 and abs(a["x"] - b["x"]) < a["h"] and a["cy"] - d > 0:
+                        labels["mass"].append({"t": "MASS", "x": a["x"], "y": a["y"] - d, "w": a["h"] * 3.4, "h": a["h"], "cy": a["cy"] - d})
         if len(labels) < 3:
             return None
         best = None
@@ -1721,6 +1751,173 @@ class ScanReader:
                     if best is None or d1 + d2 < best[3]:
                         best = (m, r, i, d1 + d2)
         return best
+
+    # The HUD floats in front of whatever is behind it. Over sunlit rock a plain brightness cut keeps the rock's
+    # texture, and the OCR then finds nothing. So everything wider than a pen stroke is taken away first.
+    @staticmethod
+    def _strokes(img, lh: float, chan: str = "rg"):
+        """Only what is thin and brighter than its surroundings (letters), as a grey picture."""
+        from PIL import Image, ImageChops, ImageFilter
+        r, g, _ = img.convert("RGB").split()
+        lum = g if chan == "g" else Image.blend(r, g, .5) if chan == "rg" else img.convert("L")
+        n = max(5, int(lh * .65) | 1)
+        return ImageChops.subtract(lum, lum.filter(ImageFilter.MinFilter(n)).filter(ImageFilter.MaxFilter(n)))
+
+    @staticmethod
+    def _stretch(g, lo: float, hi: float):
+        k = 255 / max(1.0, hi - lo)
+        return g.point(lambda v: max(0, min(255, int((v - lo) * k))))
+
+    @classmethod
+    def _flat(cls, img, lh: float, ink: float):
+        """The picture with its background taken away; ink: how bright the panel's own letters are in _strokes."""
+        from PIL import Image
+        g = cls._stretch(cls._strokes(img, lh), ink * .3, ink * .8)
+        return Image.merge("RGB", (g, g, g))
+
+    @classmethod
+    def _ink(cls, img, label: dict, lh: float) -> float:
+        box = (int(label["x"]), int(label["y"]), int(label["x"] + label["w"]) + 1, int(label["y"] + label["h"]) + 1)
+        v = sorted(cls._strokes(img.crop(box), lh).tobytes())
+        return max(40.0, v[int(len(v) * .9)] if v else 40.0)
+
+    DIGITS = str.maketrans("BSsOoIl|\u00d8\u00f8", "8550011100")
+
+    def _read(self, img, win_h: int, box: tuple, lh: float, parse, label: dict | None = None):
+        """One block of text without its background, read a few ways until two agree: (value, text) or (None, text).
+
+        The OCR drops short lone words like "54%". Behind its label, and written three times, it reads them."""
+        from collections import Counter
+        from PIL import Image, ImageOps
+
+        def cut(b, chan):
+            crop = img.crop((max(0, int(b[0])), max(0, int(b[1])), min(img.width, int(b[2]) + 1), min(img.height, int(b[3]) + 1)))
+            g = self._strokes(crop, lh, chan)
+            v = sorted(g.tobytes())
+            top, lo = v[int(len(v) * .93)], v[int(len(v) * .55)]
+            return self._stretch(g, lo + (top - lo) * .25, lo + (top - lo) * 1.05)
+
+        y0, y1 = box[1], box[3]
+        val = (box[0] - lh * .3, y0, box[2] + lh * .3, y1)
+        times = 3 if box[2] - box[0] < lh * 6 else 1
+        votes: Counter = Counter()
+        texts: dict = {}
+        first = ""
+        for chan, k in (("g", 3), ("rg", 2), ("g", 2), ("L", 2), ("rg", 3), ("L", 3), ("g", 4)):
+            k *= 14 / max(1.0, lh)
+            parts = [cut(val, chan)] * times
+            if label:
+                parts.insert(0, cut((label["x"] - 2, y0, label["x"] + label["w"] + lh * .4, y1), chan))
+            pad = int(lh * .45)
+            row = Image.new("L", (sum(p.width + 2 for p in parts) + 2 * pad, parts[0].height + 2 * pad), 0)
+            x = pad
+            for p in parts:
+                row.paste(p, (x, pad))
+                x += p.width + 2
+            row = ImageOps.invert(row.resize((max(1, int(row.width * k)), max(1, int(row.height * k))), Image.LANCZOS))
+            text = " ".join(w["t"] for line in self._ocr_gray(row) for w in line)
+            if label:  # the label's own word goes; what is left are the readings
+                text = " ".join(t for t in text.split() if len(self._letters(t)) < 4)
+            text = re.sub(r"(\d)\s*[\u2022\u00b7]\s*(?=\d)", r"\1.", self._tidy(text.replace("\u00d8", "0").replace("\u00f8", "0")))
+            first = first or text
+            if times == 1:
+                got = [parse(self._fix(text))]
+            else:
+                got = [parse(t.translate(self.DIGITS) if re.fullmatch(r"[\dBSsOoIl|.,%+\-*'\"]+", t) else t) for t in text.split()]
+            got = [v for v in got if v is not None]
+            if not got:
+                continue
+            v = Counter(got).most_common(1)[0][0]
+            votes[v] += 1
+            texts.setdefault(v, text)
+            top = votes.most_common(2)
+            if top[0][1] - (top[1][1] if len(top) > 1 else 0) >= 3:
+                break
+        self._votes = dict(votes)
+        top = votes.most_common(2)
+        if top and (len(top) == 1 or top[0][1] > top[1][1]):
+            return top[0][0], texts[top[0][0]]
+        return None, first
+
+    def _digits(self, img, box: tuple, lh: float, chan: str) -> tuple[str, float]:
+        """One number in the HUD's own font: (text, how badly it fits); see hud_digits.py."""
+        import hud_digits
+        m = int(lh * .4)
+        c = img.crop((max(0, int(box[0]) - m), max(0, int(box[1])), min(img.width, int(box[2]) + m), min(img.height, int(box[3]))))
+        if lh < 12.4:  # a small window: enlarged to the size the samples have, read with those for small letters
+            from PIL import Image
+            f = 14 / lh
+            c = c.resize((max(1, round(c.width * f)), max(1, round(c.height * f))), Image.LANCZOS)
+            m, lh, chan = int(m * f), 14.0, chan + "-"
+        g = self._strokes(c, lh, chan[0])
+        v = sorted(g.tobytes())
+        top, lo = v[int(len(v) * .95)], v[int(len(v) * .5)]
+        g = self._stretch(g, lo + (top - lo) * .12, lo + (top - lo))
+        w, h = g.size
+        px = g.tobytes()
+        # the tallest run of rows with ink in them is the number
+        rows = [sum(1 for v in px[y * w + m:(y + 1) * w - m] if v > 120) >= max(1, (w - 2 * m) * .1) for y in range(h)] + [False]
+        a = b = 0
+        start = None
+        for y, on in enumerate(rows):
+            if on and start is None:
+                start = y
+            elif not on and start is not None:
+                if y - start > b - a:
+                    a, b = start, y
+                start = None
+        if lh * .75 <= b - a <= lh * 1.15:
+            tries = [(a + i, b - a + j) for i, j in ((0, 0), (-1, 1), (0, 1), (1, -1), (0, -1))]
+        else:  # something else sticks to it: it stands in the middle of its row
+            cap = max(5, round(lh * .93))
+            tries = [(round((h - cap) / 2) + i, cap) for i in (-2, -1, 0, 1, 2)]
+        best = ("", 9.0)
+        for y, tall in tries:
+            if y >= 0 and tall > 4 and y + tall <= h:
+                got = hud_digits.match(hud_digits.columns(g, y, tall), chan)
+                if got[1] < best[1]:
+                    best = got
+        return best
+
+    def _modifier(self, img, win_h: int, box: tuple, lh: float, label: dict | None = None) -> float | None:
+        self._votes = {}
+        v = self._read(img, win_h, box, lh, self._p_mod, label)[0]
+        return v if v and self._votes.get(v, 0) >= 2 else None
+
+    def _number(self, img, win_h: int, box: tuple, lh: float, parse, label: dict):
+        """A value of the panel: the HUD font's own reader and Windows' text recognition vote. (value, text)."""
+        from collections import Counter
+        percent = parse == self._p_res
+        votes: Counter = Counter()
+        text = ""
+        for chan in ("g", "L"):
+            t, bad = self._digits(img, box, lh, chan)
+            text = text or t
+            v = parse(t) if bad < .34 and t.count("%") == percent else None
+            if v is not None:
+                votes[v] += 2.5 if bad < .2 else 1.5
+        self._votes = {}
+        _, t = self._read(img, win_h, box, lh, parse, label)
+        own = [str(v) for v in votes]
+        for v, n in self._votes.items():
+            # Windows drops digits (8004 -> 4, 3.08 -> 3.0): a piece of what the font reader saw is no other opinion
+            piece = str(v)[:-2] if str(v).endswith(".0") else str(v)
+            if v not in votes and any(len(o) > len(piece) and (o.startswith(piece) or o.endswith(piece)) for o in own):
+                continue
+            votes[v] += min(n, 3) * .8
+        top = votes.most_common(2)
+        if top and top[0][1] >= 1.5 and (len(top) == 1 or top[0][1] > top[1][1]):
+            return top[0][0], str(top[0][0])
+        return None, text or t
+
+    NO_ROCK = "leer"
+
+    @classmethod
+    def _p_mass_or_none(cls, text: str):
+        """A mass, or NO_ROCK for the 0.00 the panel shows while it has no rock in its sights."""
+        if re.fullmatch(r"\D?[0-9OoCceEQ][.,][0-9OoCceEQz][0-9OoCceEQnt]", text) and sum(c in "123456789" for c in text) <= 1:
+            return cls.NO_ROCK
+        return cls._p_mass(text)
 
     @staticmethod
     def _lum(img, box):
@@ -1841,6 +2038,49 @@ class ScanReader:
         words = [{"t": "", "x": near[0], "y": y0, "w": near[1] - near[0], "h": y1 - y0}]
         return value, mod, words
 
+    def _row(self, img, win_h: int, label: dict, lh: float, ink: float, parse, col: float | None = None):
+        """The row right of a label, without its background: (value, modifier before it, value's box, text), or None.
+        col: where the value column ends; without it the row's last block counts."""
+        y0, y1 = label["cy"] - lh * .85, label["cy"] + lh * .85
+        x0 = int(label["x"] + label["w"] + lh * .5)
+        x1 = min(img.width, int(col + lh * .8 if col else x0 + lh * 24))
+        if x1 - x0 < lh:
+            return None
+        flat = self._flat(img.crop((x0, max(0, int(y0)), x1, min(img.height, int(y1)))), lh, ink)
+        cells = []
+        for a, b in self._cells(flat, 0, flat.height, 0, flat.width, lh * .7):
+            tall = [y for y in range(flat.height) if max(flat.crop((a, y, b, y + 1)).getchannel(0).tobytes()) > 150]
+            if b - a >= lh * .45 and tall and lh * .55 <= tall[-1] - tall[0] + 1:
+                cells.append((x0 + a, x0 + b))
+        if col:
+            cells = [c for c in cells if c[1] <= col + lh * .8]
+        text = ""
+        value = box = None
+        for c in [c for c in reversed(cells) if lh * .6 <= c[1] - c[0] <= lh * 8]:  # from the right
+            if col and abs(c[1] - col) > lh * 1.2:  # without col a block of the rock's texture may stand there
+                break
+            box = (c[0], y0, c[1], y1)
+            value, t = self._number(img, win_h, box, lh, parse, label)
+            text = text or t
+            if value is not None or col:
+                break
+        if col is None:
+            return (value, None, box, text) if value is not None else (None, None, None, text)
+        if value is None:  # texture grown into the number: look at the spot where it must be
+            box = (col - lh * 3.5, y0, col, y1)
+            value, t = self._number(img, win_h, box, lh, parse, label)
+            text = text or t
+        if value is None:
+            return None, None, None, text
+        mod = None  # the laser's modifier, in smaller letters before the value
+        for c in reversed(cells):
+            if c[1] < box[0] and lh * 1.2 <= c[1] - c[0] <= lh * 5:
+                mod = self._modifier(img, win_h, (c[0], y0, c[1], y1), lh)
+                break
+        if mod is None:
+            mod = self._modifier(img, win_h, (col - lh * 8, y0, col - lh * 4.7, y1), lh, label)
+        return value, mod, box, text
+
     # the bar under the three rows: how hard the rock is to break with the laser in use (0 easy .. 4 impossible)
     LEVELS = {"EASY": 0, "EINFACH": 0, "LEICHT": 0, "MEDIUM": 1, "MITTEL": 1, "HARD": 2, "SCHWER": 2,
               "EXTREME": 3, "EXTREM": 3, "IMPOSSIBLE": 4, "UNMOGLICH": 4}
@@ -1893,9 +2133,15 @@ class ScanReader:
             import difflib
             comp, items, scu, hold, diff = [], [], None, None, None
             part = None
-            for y0, y1 in self._bands(img, 0, img.width, 0, img.height, lh):
-                cells = self._cells(img, y0, y1, 0, img.width, lh * .7)
-                texts = [self._cell(img, H, (a, y0, b, y1), lh, self._plausible)[1] for a, b in cells if b - a >= lh * .6]
+            flat = self._flat(img, lh, g["ink"])
+            for y0, y1 in self._bands(flat, 0, img.width, 0, img.height, lh):
+                cells = self._cells(flat, y0, y1, 0, img.width, lh * .7)
+                texts = []
+                for a, b in cells:
+                    if b - a < lh * .6:
+                        continue
+                    t = self._read(img, H, (a, y0 - lh * .3, b, y1 + lh * .3), lh, self._plausible)[0]
+                    texts.append(t or self._cell(img, H, (a, y0, b, y1), lh, self._plausible)[1])
                 line = " ".join(t for t in texts if t).strip()
                 if not line:
                     continue
@@ -1943,7 +2189,7 @@ class ScanReader:
         try:
             # bright text first; HUDs drawn in one colour on a lit background (Drake amber) read better in grey
             best = None
-            for keep, soft in (("bright", False), ("gray", False), ("gray", True)):
+            for keep, soft in (("strokes", False), ("bright", False), ("gray", False), ("gray", True)):
                 words = [w for line in self._words(img, H, keep, None, soft) for w in line]
                 best = self._labels(words)
                 if best:
@@ -1983,12 +2229,37 @@ class ScanReader:
                     text = text or t2
                 return None, text, right
 
-            mass, mass_t, mass_w = row(m, self._p_mass)
+            ink = self._ink(img, r, lh)
+            clean = self._row(img, H, m, lh, ink, self._p_mass_or_none)
+            pitch = (i["cy"] - m["cy"]) / 2  # the rows' distance measures the panel, however large it is drawn
+            if not clean or clean[0] is None:  # its edge drowned in the rock's texture: where the column ends on this panel
+                c = min(img.width, m["x"] + self._reach * pitch)
+                box = (c - lh * 3.5, m["cy"] - lh * .85, c, m["cy"] + lh * .85)
+                v, t = self._number(img, H, box, lh, self._p_mass_or_none, m)
+                clean = (v, None, box, t)
+            elif clean[0] != self.NO_ROCK:
+                self._reach = (clean[2][2] - m["x"]) / pitch
+            if clean and clean[0] == self.NO_ROCK:
+                self.rock_why = "kein Stein im Visier"
+                return None, self._panel_box(m, i, lh, ox, oy, W, H)
+            if clean and clean[0] is not None:
+                mass, mass_t = clean[0], clean[3]
+                mass_w = [{"t": str(mass), "x": clean[2][0], "y": clean[2][1], "w": clean[2][2] - clean[2][0], "h": lh}]
+            else:
+                mass, mass_t, mass_w = row(m, self._p_mass)
             if mass is None:
                 self.rock_why = f"Feld gesehen, Masse nicht gelesen ({mass_t[:20]!r})"
                 return None
-            res, res_t, res_w = row(r, self._p_res)
-            inst, _, inst_w = row(i, self._p_inst)
+            edge = mass_w[0]["x"] + mass_w[0]["w"] if clean and clean[0] is not None else None
+            clean_r = self._row(img, H, r, lh, ink, self._p_res, edge) if edge else None
+            clean_i = self._row(img, H, i, lh, ink, self._p_inst, edge) if edge else None
+            clean_r = clean_r if clean_r and clean_r[0] is not None else None
+            clean_i = clean_i if clean_i and clean_i[0] is not None else None
+
+            def boxed(c) -> tuple:
+                return c[0], c[3], [{"t": str(c[0]), "x": c[2][0], "y": c[2][1], "w": c[2][2] - c[2][0], "h": c[2][3] - c[2][1]}]
+            res, res_t, res_w = boxed(clean_r) if clean_r else row(r, self._p_res)
+            inst, _, inst_w = boxed(clean_i) if clean_i else row(i, self._p_inst)
             # the value column: the mass's right edge. Some HUDs put the laser's modifier ("+24%") in front of
             # the value and a pointer behind it; the OCR then often misses the short value itself.
             digits = [w for w in mass_w if re.search(r"\d", w["t"])]
@@ -1999,14 +2270,14 @@ class ScanReader:
                     """Read at once, and its last block ends in the value column (not just a modifier read)."""
                     nums = [w for w in ws if re.search(r"\d", w["t"])]
                     return value is not None and bool(nums) and abs(max(w["x"] + w["w"] for w in nums) - col) <= lh * 1.5
-                got_r = self._column(img, H, r, col, lh, self._p_res, aligned(res, res_w))
+                got_r = clean_r[:2] + (res_w,) if clean_r else self._column(img, H, r, col, lh, self._p_res, aligned(res, res_w))
                 if got_r:
                     if got_r[0] is not None:
                         res, res_w = got_r[0], got_r[2]
                     res_mod = got_r[1]
                 elif res is not None and not aligned(res, res_w):
                     res = None  # a number, but not in the value column
-                got_i = self._column(img, H, i, col, lh, self._p_inst, aligned(inst, inst_w))
+                got_i = clean_i[:2] + (inst_w,) if clean_i else self._column(img, H, i, col, lh, self._p_inst, aligned(inst, inst_w))
                 if got_i:
                     if got_i[0] is not None:
                         inst = got_i[0]
@@ -2024,7 +2295,7 @@ class ScanReader:
                 lit = [p for p in crop.getdata() if max(p) > 150]
                 if len(lit) >= 8:
                     tint = sum(p[0] - p[1] for p in lit) / len(lit)
-                    side = 1 if tint > 45 else -1 if tint < -45 else 0
+                    side = 1 if tint > 110 else -1 if tint < -45 else 0  # orange is only the HUD's own colour
             if res_mod:  # the modifier says it outright
                 side = 1 if res_mod > 0 else -1
 
@@ -2038,6 +2309,9 @@ class ScanReader:
             left, span = min(m["x"], r["x"], i["x"]), lh * 30
             name = ""
             title = None
+            line = self._flat(img.crop((max(0, int(left - lh)), max(0, int(m["cy"] - lh * 3.2)), min(img.width, int(left + lh * 19)),
+                                        max(1, int(m["cy"] - lh * 1.1)))), lh, ink)
+            seen_name = self._mineral(" ".join(w["t"] for ln in self._words(line, H, "gray", None, True) for w in ln))
             for rw in rows:
                 if m["cy"] - lh * 5 < rw[0]["cy"] < m["cy"] - lh * .7:
                     near = sorted((w for w in rw if left - lh * 3 < w["x"] < left + span), key=lambda w: w["x"])
@@ -2046,6 +2320,7 @@ class ScanReader:
                         title = near
                     elif len(self._letters(t)) >= 3 and not re.search(r"\d", t):
                         name = t[:40]  # the line nearest MASS wins
+            name = seen_name or name
             comp = []
             for rw in rows:
                 if not (i["cy"] + lh * .7 < rw[0]["cy"] < i["cy"] + lh * 20):
@@ -2068,11 +2343,18 @@ class ScanReader:
                     "res_mod": res_mod, "inst_mod": inst_mod}
             # for the slower read of what is under the three rows (composition, cargo)
             self._geo = {"x0": (ox + left - lh * 1.5) / W, "x1": (ox + (col or left + lh * 18) + lh * 2) / W,
-                         "y0": (oy + i["y"] + i["h"] + lh * .3) / H, "y1": (oy + i["cy"] + lh * 40) / H, "lh": lh, "H": H}
+                         "y0": (oy + i["y"] + i["h"] + lh * .3) / H, "y1": (oy + i["cy"] + lh * 40) / H, "lh": lh, "H": H, "ink": ink}
             self.rock_why = ""
             return rock, panel
         finally:
             del img
+
+    @staticmethod
+    def _panel_box(m: dict, i: dict, lh: float, ox: int, oy: int, W: int, H: int) -> tuple:
+        """Where the panel is, from its labels alone (fractions of the window)."""
+        x = min(m["x"], i["x"])
+        return (max(0, (ox + x - lh * 2) / W), max(0, (oy + m["y"] - lh * 6) / H),
+                min(1, (ox + x + lh * 22) / W), min(1, (oy + i["y"] + lh * 14) / H))
 
     def _fits_job(self, value: int) -> bool:
         for sig in self.job:
@@ -2149,9 +2431,9 @@ class ScanReader:
 
     def _rock_step(self, win: tuple[int, int, int, int], rk: dict, idle: int) -> None:
         """Look for the SCAN RESULTS panel: right of the middle, the whole window every fourth time,
-        then follow it. Its numbers count once mass and resistance read the same twice running."""
+        then follow it. Its numbers count once the mass reads the same twice running."""
         now = time.time()
-        if now - rk["at"] < (0.45 if rk["panel"] else 2.5 if idle > 30 else 1.5):
+        if now - rk["at"] < (0.45 if rk["panel"] else 1.5):
             return
         rk["at"] = now
         if rk["panel"]:
@@ -2164,30 +2446,54 @@ class ScanReader:
         got = self._rock(win, box)
         if got is None:
             rk["misses"] += 1
-            if rk["misses"] >= 4:
+            if rk["misses"] >= 6:
                 rk["panel"], rk["seen"], rk["cand"] = None, 0, None
                 if self.rock and self.rock.get("live"):
                     self.rock = {**self.rock, "live": False}  # gone from the screen; the page keeps showing the last one
             return
         rock, rk["panel"] = got
         rk["misses"] = 0
-        key = (rock["mass"], rock["res"])
+        if rock is None:  # the panel is there, but nothing in its sights
+            rk["seen"], rk["cand"] = 0, None
+            if self.rock and self.rock.get("live") and now - self.rock["seen"] > 1.2:
+                self.rock = {**self.rock, "live": False}
+            return
+        cur = self.rock
+        if cur and rk.get("masses") and now - cur["seen"] < 20 and rock["inst"] is not None and rk["insts"].get(rock["inst"], 0) >= 2:
+            # an instability known from this rock: it is still the same one, and the mass most looks agree on is right
+            rk["masses"][rock["mass"]] = rk["masses"].get(rock["mass"], 0) + 1
+            best = max(rk["masses"], key=rk["masses"].get)
+            if best != cur["mass"]:
+                self.rock = cur = {**cur, "mass": best}
+            rock["mass"] = best
+        key = rock["mass"]  # the resistance moves while the laser and its modules work; the mass is the rock's own
         rk["seen"] = rk["seen"] + 1 if key == rk["cand"] else 1
         rk["cand"] = key
         if rk["seen"] >= 2:
-            old = self.rock if self.rock and (self.rock["mass"], self.rock["res"]) == key else None
+            old = self.rock if self.rock and self.rock["mass"] == key else None
+            if not old:
+                rk["res"], rk["mods"], rk["insts"], rk["masses"] = {}, {}, {}, {key: 2}
+            rk["insts"][rock["inst"]] = rk["insts"].get(rock["inst"], 0) + 1
+            # every state of the laser gives another resistance; a value never seen on this rock has to come twice
+            n = rk["res"][rock["res"]] = rk["res"].get(rock["res"], 0) + 1
+            if old and n < 2:
+                for k in ("res", "inst", "res_mod", "inst_mod", "side"):
+                    rock[k] = old[k]
+            else:
+                if rock["res_mod"] is not None:
+                    rk["mods"][rock["res"]] = (rock["res_mod"], rock["side"])
+                elif rock["res"] in rk["mods"]:  # missed this time, but the same resistance had it before
+                    rock["res_mod"], rock["side"] = rk["mods"][rock["res"]]
             if old:  # same rock: keep what was read before when this look missed it
                 rock["inst"] = rock["inst"] if rock["inst"] is not None else old.get("inst")
                 rock["name"] = rock["name"] or old.get("name", "")
                 rock["comp"] = rock["comp"] or old.get("comp", [])
             if old:
-                for k in ("res_mod", "inst_mod"):
-                    rock[k] = rock[k] if rock[k] is not None else old.get(k)
                 for k in ("comp_q", "scu", "diff"):
                     if k in old:
                         rock[k] = old[k]
             # composition with quality, the cargo hold: slower, so for a new rock and every few seconds
-            if rk.get("xkey") != key or now - rk.get("xat", 0) > 6:
+            if rk.get("xkey") != key or now - rk.get("xat", 0) > (15 if old and old.get("comp_q") else 6):
                 rk["xkey"], rk["xat"] = key, now
                 below = self._below(win)
                 if below:
@@ -2210,10 +2516,40 @@ PASS_RE = re.compile(r"^[\x21-\x7e]{1,128}$")  # printable ASCII, as the game al
 
 class QuietServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64  # the default of 5 refuses connections when PC and tablet load the page together
+    restarting = False
+
+    def restart(self) -> None:
+        self.restarting = True
+        self.shutdown()
+
     tablet = False  # True for the server that answers the local network (tablet access)
+    tls = None      # SSL context: https on the same port as http, told apart by the first byte
+
+    def finish_request(self, request, client_address):
+        if self.tls is None:
+            super().finish_request(request, client_address)
+            return
+        # runs in the client's own thread, so a slow or silent client holds up nobody
+        import socket
+        import ssl
+        request.settimeout(15)
+        try:
+            if request.recv(1, socket.MSG_PEEK) != b"\x16":  # 0x16 = TLS handshake
+                super().finish_request(request, client_address)
+                return
+            secure = self.tls.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return  # certificate not accepted (yet), or the client went away
+        try:
+            super().finish_request(secure, client_address)
+        except ssl.SSLError:
+            pass
+        finally:
+            self.shutdown_request(secure)
 
     def handle_error(self, request, client_address):
-        if isinstance(sys.exc_info()[1], ConnectionError):
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
             return  # browser tab closed or reloaded
         super().handle_error(request, client_address)
 
@@ -2248,6 +2584,9 @@ class Tablet:
         self._server: QuietServer | None = None
         self.ip: str | None = None
         self.error = ""
+        self.ca = b""       # certificate of our own CA, for the tablet to install
+        self.ca_print = ""  # its SHA-256 fingerprint
+        self.tls_error = ""
         self.port = 0
         self.handler = None
         data = {}
@@ -2285,6 +2624,16 @@ class Tablet:
             self.error = f"Netzwerk-Port {self.port} nicht verfügbar ({err.strerror or err})."
             return
         server.tablet = True
+        try:
+            import lan_tls
+            server.tls, self.ca, self.ca_print = lan_tls.server_context(ip)
+            self.tls_error = ""
+        except ImportError:
+            self.tls_error = "Python-Paket cryptography fehlt (pip install -r requirements.txt)."
+        except Exception as err:  # http still works
+            self.tls_error = f"{err.__class__.__name__}: {err}"
+        if self.tls_error:
+            print(f"[bridge] Kein https für das Tablet: {self.tls_error}", file=sys.stderr)
         self._server, self.ip = server, ip
         threading.Thread(target=server.serve_forever, daemon=True).start()
         print(f"[bridge] Tablet-Zugang an: http://{ip}:{self.port}/ (nur mit Schlüssel aus dem QR-Code)")
@@ -2326,18 +2675,26 @@ class Tablet:
             except ImportError:
                 qr = ""
         return {"on": self.on, "running": bool(self._server), "url": link, "address": f"http://{self.ip}:{self.port}/" if link else None,
-                "qr": qr, "error": self.error}
+                "qr": qr, "error": self.error, "ca": self.ca_print, "tls_error": self.tls_error}
 
     def key_ok(self, key: str) -> bool:
         import hmac
-        return bool(key) and hmac.compare_digest(key.encode(), self.key.encode())
+        return self.on and bool(key) and hmac.compare_digest(key.encode(), self.key.encode())
 
 
 TABLET = Tablet()
 
 
 def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actions: bool):
+    # needed before a device has the key, and nothing in them is secret
+    public = {"/manifest.webmanifest": "application/manifest+json", "/sw.js": "text/javascript; charset=utf-8",
+              "/icon-192.png": "image/png", "/icon-512.png": "image/png", "/icon-maskable-512.png": "image/png"}
+    packed: dict[str, tuple[int, bytes, bytes]] = {}  # file -> (mtime, content, gzipped)
+
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # keep connections open: a tablet would pay a TLS handshake for every poll
+        timeout = 30                   # and drop them when idle, or when a client vanished
+
         def log_message(self, fmt, *args):  # keep the console quiet
             pass
 
@@ -2365,11 +2722,23 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             self.send_response(HTTPStatus.FORBIDDEN)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")  # a POST body may still be unread
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
             path = self.path.split("?", 1)[0]
+            if path in public:
+                self._file(WEB_DIR / path[1:], public[path])
+                return
+            if path == "/ca.crt" and self.server.tablet and TABLET.ca:
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/x-x509-ca-cert")
+                self.send_header("Content-Disposition", 'attachment; filename="SC-Telemetrie-CA.crt"')
+                self.send_header("Content-Length", str(len(TABLET.ca)))
+                self.end_headers()
+                self.wfile.write(TABLET.ca)
+                return
             if self.server.tablet and path in ("/", "/index.html"):
                 key = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("k", [""])[0]
                 if TABLET.key_ok(key):
@@ -2438,6 +2807,11 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 self.send_error(HTTPStatus.NOT_FOUND)
 
         def do_POST(self):
+            # a page from elsewhere, open in the same browser, must not switch things here
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlsplit(origin).netloc.lower() != self.headers.get("Host", "").lower():
+                self.send_error(HTTPStatus.FORBIDDEN, "Fremde Herkunft")
+                return
             if not self._tablet_ok():
                 self._locked()
                 return
@@ -2454,6 +2828,16 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
                 return
             if self.path == "/action":
                 self._action()
+                return
+            if self.path == "/update":
+                if not self._local():
+                    self.send_error(HTTPStatus.FORBIDDEN, "Nur vom eigenen PC aus")
+                    return
+                result = updater.update(FROZEN, BUNDLE)
+                result["restarting"] = bool(result.get("restart") and result.get("supervised"))
+                self._json(result)
+                if result["restarting"]:
+                    threading.Timer(0.7, self.server.restart).start()  # let the answer out first
                 return
             if self.path == "/refinery":
                 try:
@@ -2535,11 +2919,33 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             self.wfile.write(body)
 
         def _file(self, file: Path, ctype: str, cookie: str | None = None) -> None:
-            body = file.read_bytes()
+            import gzip
+            try:
+                mtime = file.stat().st_mtime_ns
+                if packed.get(file.name, (0,))[0] != mtime:
+                    raw = file.read_bytes()
+                    packed[file.name] = (mtime, raw, gzip.compress(raw, 9))
+            except OSError:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            _, body, small = packed[file.name]
+            tag = f'"{mtime:x}"'
+            if not cookie and self.headers.get("If-None-Match") == tag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", tag)
+                self.end_headers()
+                return
+            zipped = "gzip" in self.headers.get("Accept-Encoding", "") and not ctype.startswith("image/")
+            if zipped:
+                body = small
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            if zipped:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding, Cookie")
+            self.send_header("Cache-Control", "no-store" if cookie else "no-cache")  # no-cache = ask, 304 if unchanged
+            self.send_header("ETag", tag)
             if cookie:
                 self.send_header("Set-Cookie", cookie)
                 self.send_header("Referrer-Policy", "no-referrer")  # the address still holds the key
@@ -2550,25 +2956,34 @@ def make_handler(hub: Hub, secret: Secret, actions: "ActionClient", remote_actio
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Connection", "keep-alive")
+            self.send_header("Connection", "close")  # no length: the stream ends with the connection
             self.end_headers()
+            hz = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("hz", [""])[0]
+            gap = 1 / max(1, min(20, int(hz))) if hz.isdigit() else 0.0  # slow devices ask for fewer frames
+            last_sent = 0.0
             seen = -1
             last_status = None
             try:
-                while True:
-                    seen = hub.wait(seen, timeout=15)
+                while self._tablet_ok():  # ends when tablet access is switched off or the key changes
+                    if gap:
+                        time.sleep(max(0.0, last_sent + gap - time.monotonic()))
+                    before, seen = seen, hub.wait(seen, timeout=5)
+                    last_sent = time.monotonic()
                     chunks = []
+                    missed = hub.missed_events(before, seen) if gap and before >= 0 else []
+                    if missed:
+                        chunks.append(f"event: game\ndata: {json.dumps(missed)}\n\n")
                     if hub.status_json != last_status:
                         last_status = hub.status_json
                         chunks.append(f"event: status\ndata: {last_status}\n\n")
                     frame = hub.frame_json
-                    if frame is not None:
+                    if frame is not None and seen != before:
                         chunks.append(f"event: frame\ndata: {frame}\n\n")
                     if not chunks:
-                        chunks.append(": keep-alive\n\n")
+                        chunks.append("event: ping\ndata: 1\n\n")  # the page notices a dead line by its absence
                     self.wfile.write("".join(chunks).encode("utf-8"))
                     self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            except OSError:  # gone, or no longer reading (timeout)
                 pass
 
     return Handler
@@ -2639,6 +3054,9 @@ def main() -> None:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    if server.restarting:
+        sys.stdout.flush()
+        os._exit(updater.RESTART)  # updater.supervise() starts the new code
 
 
 if __name__ == "__main__":
