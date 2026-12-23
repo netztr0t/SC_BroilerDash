@@ -12,6 +12,11 @@ Schiff, Schilde, Vitalwerte, Standort, Auftrag, Quantum-Antrieb, Energie und Abb
 *Die Telemetrie in den Bildern sind Testdaten aus `mock_server.py`. Schiffs-, Ausrüstungs- und Logobilder lädt das
 Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie gehören ihren Urhebern.*
 
+> **Tablet:** Das Tablet-Layout ist für **10-Zoll-Tablets im Querformat** optimiert (1280 × 800, z. B. Samsung Galaxy
+> Tab A 10.1). Mehr dazu unter [Tablet oder Handy](#tablet-oder-handy).
+
+![Tablet-Layout beim Abbau](docs/bilder/tablet-abbau.webp)
+
 ---
 
 ## Inhalt
@@ -372,8 +377,8 @@ und die Maus im Spiel; die Schalter funktionieren vom Tablet aus genauso.
 - Die Freigabe bleibt nach einem Neustart an, bis du sie ausschaltest. Der Knopf *Tablet* ist grün, solange sie an ist.
 - Reißt die Verbindung ab, verbindet sich das Tablet von selbst neu.
 
-**Tablet-Layout.** Tablets im Querformat (ab 960 px Breite) bekommen automatisch ein eigenes Layout, ausgelegt auf ein
-Galaxy Tab A 10.1 (1280 × 800). Es ist aufgebaut wie ein Cockpit: in der Mitte ein Bildschirm, ringsum feste Tasten.
+**Tablet-Layout.** Tablets im Querformat (ab 960 px Breite) bekommen automatisch ein eigenes Layout, optimiert für
+**10 Zoll** (1280 × 800, z. B. Samsung Galaxy Tab A 10.1). Auf deutlich kleineren Tablets können Beschriftungen abgeschnitten sein. Es ist aufgebaut wie ein Cockpit: in der Mitte ein Bildschirm, ringsum feste Tasten.
 
 - **Bildschirm:** zeigt nur, was in der Phase zählt, so groß wie möglich. Der Auftrag steht immer oben links.
 - **Rahmen:** eine durchgehende Metallplatte, der Bildschirm ist der Ausschnitt darin. Oben sitzt über jeder Karte ein LCD.
@@ -396,7 +401,6 @@ Beim Abbau schaltet *Auto* so um: Mining-Modus oder ein Stein im Scan → *Brech
 oder 45 Sekunden ohne Stein → *Suchen*. Stein und Signatur erkennt es nur mit eingeschaltetem *Auto-Lesen*.
 
 ![Tablet-Layout im Kampf](docs/bilder/tablet-kampf.webp)
-![Tablet-Layout beim Abbau](docs/bilder/tablet-abbau.webp)
 
 **Als App, Display bleibt an.** Android erlaubt beides nur auf einer sicheren Seite (https). Deshalb stellt das
 Dashboard ein eigenes Zertifikat aus, das du einmal auf dem Tablet installierst:

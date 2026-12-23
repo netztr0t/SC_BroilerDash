@@ -2,6 +2,7 @@
 
 Zeigt Schiffs- und Vitalwerte, Standort, Quantum-Antrieb und deinen aktuellen
 Auftrag live im Browser - auf dem zweiten Monitor, Tablet oder Handy.
+Das Tablet-Layout ist für 10-Zoll-Tablets im Querformat optimiert (1280 x 800).
 Daten kommen aus der offiziellen Telemetry API von Star Citizen (ab Alpha 5.0).
 
 So geht's nach der Installation:
