@@ -296,6 +296,11 @@ class Service(api_pb2_grpc.GameTelemetryServiceServicer):
             "tractor_beam_vehicle_decrease_distance", "tractor_beam_vehicle_increase_distance",
             "v_set_guns_mode", "v_weapon_gimbals_state_toggle", "v_weapon_staggered_fire_toggle",
             "v_weapon_pip_toggle_lead_lag", "v_target_hail", "v_atc_loading_area_request", "v_toggle_docking_request")},
+        **{f"emote_{n}": None for n in (
+            "agree angry atease attention blah bored bow burp cheer chicken clap come cry dance disagree "
+            "failure flex flirt gasp gloat greet laugh launch point rude salute sit sleep smell taunt "
+            "threaten wait wave whistle "
+        ).split()},
     }
 
     def __init__(self, offset: float = 0.0) -> None:

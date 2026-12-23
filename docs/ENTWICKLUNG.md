@@ -125,6 +125,8 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
 - **Schalterzustand:** `ctlState()` liefert Klasse und Text. `state` gibt `true`/`false` nur bei einem gemeldeten Zustand
   zurück, sonst `undefined` (→ „unbekannt“, bei `optional: true` „n. v.“). `move` meldet eine laufende Bewegung.
   Einmal-Aktionen (`once`) haben keine Lampe, außer sie haben `live` oder `opmode`.
+- Emotes: Liste `EMOTES` in `index.html` (Aktion ohne `emote_`, Name, optional Symbol; mit Symbol auch als Taste `e-…`)
+  und in `bridge.py`. Sie sind nur zu Fuß frei.
 - Neue Schalter: Eintrag in `CONTROLS` (`index.html`) und die Aktion in `ALLOWED_ACTIONS` (`bridge.py`). Ein Knopf
   erscheint nur, wenn das Spiel die Aktion anbietet.
 

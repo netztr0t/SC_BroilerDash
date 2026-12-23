@@ -1450,6 +1450,17 @@ document.documentElement.classList.toggle("tab", TAB);
   }
 
   /* notebook */
+  .em-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .em-grid .pw.em { width: 100%; min-width: 0; aspect-ratio: auto; height: 38px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 6px; background: rgba(var(--acc-rgb), .07); box-shadow: none; }
+  .em-grid .pw.em:hover:not(:disabled) { border-color: rgba(var(--acc-rgb), .6); background: rgba(var(--acc-rgb), .16); }
+  .em-grid .pw.em b { font-size: 11.5px; letter-spacing: 0; text-transform: none; hyphens: none; overflow-wrap: normal; white-space: nowrap; }
+  .em-grid .pw.em:is(:active, [data-down], .pending):not(:disabled) { transform: none; opacity: 1; background: rgba(var(--acc-rgb), .3); border-color: var(--accent); }
+  .em-grid .pw.em.done { border-color: var(--good); }
+  .em-grid .pw.em.err { border-color: var(--critical); }
+  html.tab .em-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  html.tab .em-grid .pw.em { height: 48px; padding: 0 2px; touch-action: none; }
+  html.tab .em-grid .pw.em b { font-size: 11px; }
+  html.tab #em-msg { display: none; } /* the button shows it, a failure pops up; a new line would shrink the screen */
   .note-cats { display: flex; gap: 8px; margin: 0 0 12px; }
   .note-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
   .note-it { border: 1px solid var(--border); border-radius: 6px; padding: 0 0 8px; overflow: hidden; display: flex; flex-direction: column; background: rgba(0, 0, 0, .18); }
@@ -1556,6 +1567,15 @@ document.documentElement.classList.toggle("tab", TAB);
   <symbol id="i-leadlag" viewBox="0 0 24 24"><circle cx="9" cy="15" r="5"/><path d="M9 12.5v5M6.5 15h5"/><circle cx="18.5" cy="5.5" r="2"/><path d="M12.6 11.4 16.8 7.2" stroke-dasharray="1.5 1.5"/></symbol>
   <symbol id="i-hail" viewBox="0 0 24 24"><path d="M3.5 4.5h17v11H9.5l-4 4v-4h-2z"/><path d="M7.5 8.5h9M7.5 11.5h5"/></symbol>
   <symbol id="i-refinery" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M8 13V6.2a1.3 1.3 0 0 1 2.6 0V11M10.6 11V4.8a1.3 1.3 0 0 1 2.6 0V11M13.2 11V5.8a1.3 1.3 0 0 1 2.6 0V12M15.8 12V8.3a1.3 1.3 0 0 1 2.6 0V14.5a6 6 0 0 1-6 6c-2.6 0-4-1-5.3-3l-2.4-3.8a1.3 1.3 0 0 1 2.1-1.5L8 13.8"/><path d="M4.5 8.5A6 6 0 0 1 6 5M2.5 7.5A8.5 8.5 0 0 1 4.8 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M8 13V6.2a1.3 1.3 0 0 1 2.6 0V11M10.6 11V4.8a1.3 1.3 0 0 1 2.6 0V11M13.2 11V5.8a1.3 1.3 0 0 1 2.6 0V12M15.8 12V8.3a1.3 1.3 0 0 1 2.6 0V14.5a6 6 0 0 1-6 6c-2.6 0-4-1-5.3-3l-2.4-3.8a1.3 1.3 0 0 1 2.1-1.5L8 13.8"/></symbol>
+  <symbol id="i-salute" viewBox="0 0 24 24"><circle cx="10" cy="7" r="3.2"/><path d="M4 21v-4.5A4.5 4.5 0 0 1 8.5 12h3L19 13.5 13.5 5.5"/><path d="M14 21v-5"/></symbol>
+  <symbol id="i-yes" viewBox="0 0 24 24"><path d="M4 10.5h3.5V20H4zM7.5 11l3.5-7a2 2 0 0 1 2.2 2.3L12.6 10H18a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 16.8 20H7.5"/></symbol>
+  <symbol id="i-no" viewBox="0 0 24 24"><path d="M4 13.5h3.5V4H4zM7.5 13l3.5 7a2 2 0 0 0 2.2-2.3L12.6 14H18a2 2 0 0 0 2-2.4l-1.2-6A2 2 0 0 0 16.8 4H7.5"/></symbol>
+  <symbol id="i-come" viewBox="0 0 24 24"><circle cx="6.5" cy="7" r="2.6"/><path d="M2.5 20v-4a4 4 0 0 1 8 0v4"/><path d="M21 12h-7M17 8.5 13.5 12l3.5 3.5"/></symbol>
+  <symbol id="i-point" viewBox="0 0 24 24"><path d="M3 9h5l2-1.5h9.5a1.4 1.4 0 0 1 0 2.8H13M13 10.3h2.3a1.3 1.3 0 0 1 0 2.6H13M13 12.9h1.6a1.3 1.3 0 0 1 0 2.6H13M13 15.5h.8a1.2 1.2 0 0 1 0 2.4H9.5L8 17H3"/></symbol>
+  <symbol id="i-dance" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.2"/><path d="M5 5.5 9 9h5.5L19 12.5M9 9l1.5 5.5L8 21M14.5 9l-1 5.5 4 2.5-1 4M10.5 14.5h3"/></symbol>
+  <symbol id="i-clap" viewBox="0 0 24 24"><path d="M7 19.5 3.8 14a2 2 0 0 1 .5-2.6L11 6.5l1.5 2.2M12 20.5l7.2-4.6a2 2 0 0 0 .7-2.6L17 8l-8 5.5"/><path d="M7 19.5a4 4 0 0 0 5 1M14 2.5v2.4M18 3.5l-1.2 2M21 6.8l-2 .8"/></symbol>
   <symbol id="i-kit" viewBox="0 0 24 24"><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><rect x="4.5" y="7" width="15" height="13" rx="2"/><path d="M4.5 12.5h15M10 12.5v2h4v-2"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.5h6M10 3.5v6l-3.5 4h11L14 9.5v-6"/><path d="M12 13.5V21"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="1.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/><path d="M12 14.5v3"/></symbol>
@@ -1924,6 +1944,11 @@ document.documentElement.classList.toggle("tab", TAB);
       <p class="cargo-note">Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.</p>
     </div>
   </section>
+  <section class="card" id="card-emotes" data-show="foot">
+    <h2><span class="ttl"><svg class="ico"><use href="#i-wave"/></svg>Emotes</span></h2>
+    <div class="em-grid" id="em-grid"></div>
+    <p class="pw-msg" id="em-msg"></p>
+  </section>
   </div>
   </div>
   <!-- tablet layout: the switches that matter on this page, see BAR -->
@@ -2144,6 +2169,7 @@ const PHRASES = {
   "Quantum-Sprung": "Quantum jump", "Kampf": "Combat", "Bergung": "Salvage",
   // longer bridge messages (they may follow a control label: "Schilde: ausgeführt")
   "im Moment nicht verfügbar – Spielfenster aktiv und im Pilotensitz?": "not available right now – game window active and in the pilot seat?",
+  "gerade nicht möglich – Spielfenster aktiv und zu Fuß unterwegs?": "not possible right now – game window active and on foot?",
   "vom Spiel blockiert (Spielfenster nicht aktiv, Menü, Cutscene …)": "blocked by the game (game window not active, menu, cutscene …)",
   "ausgeführt": "done", "Aktion unbekannt": "unknown action", "zu schnell – kurz warten": "too fast – wait a moment",
   "fehlgeschlagen": "failed", "Halten nicht erlaubt": "hold not allowed",
@@ -2634,9 +2660,10 @@ const V_FLY = ["flight", "i-ship", t("Flug", "Flight"), ["card-contract"], ["car
 const V_QT = ["jump", "i-quantum", "Quantum", ["card-contract"], ["card-qt"], ["qt", "nav", "coupled", "shields", "weapons", "ready", "lock", "ping"]];
 const V_SYS = ["sys", "i-systems", t("Systeme", "Systems"), ["card-sys"], ["card-power"], ["ready", "shields", "weapons", "nav", "qt", "coupled", "lock", "ping"]];
 const V_JOB = ["job", "i-contract", t("Auftrag", "Contract"), ["card-contract"], ["card-events"], K_FLY];
+const K_FOOT = ["e-wave", "e-salute", "e-agree", "e-disagree", "e-come", "e-point", "e-wait", "e-clap", "e-dance"]; // on foot the lower keys are emotes
 const VIEWS = {
-  foot: [[...V_JOB.slice(0, 5), []], ["gear", "i-kit", t("Ausrüstung", "Gear"), ["card-contract"], ["card-gear"], []],
-    ["ores", "i-ore", t("Erze", "Ores"), ["card-contract", "card-res"], ["card-mining"], []], ["ref", "i-refinery", t("Raffinerie", "Refinery"), ["card-contract"], ["card-refinery"], []]],
+  foot: [[...V_JOB.slice(0, 5), K_FOOT], ["emo", "i-wave", "Emotes", ["card-contract"], ["card-emotes"], K_FOOT], ["gear", "i-kit", t("Ausrüstung", "Gear"), ["card-contract"], ["card-gear"], K_FOOT],
+    ["ores", "i-ore", t("Erze", "Ores"), ["card-contract", "card-res"], ["card-mining"], K_FOOT], ["ref", "i-refinery", t("Raffinerie", "Refinery"), ["card-contract"], ["card-refinery"], K_FOOT]],
   combat: [["fight", "i-weapons", t("Kampf", "Combat"), ["card-contract"], ["card-wpn"], ["shields", "weapons", "nav", "qt", "w-guns", "w-gimbal", "w-stagger", "w-leadlag"]], V_SYS, V_FLY, V_QT, V_JOB],
   mining: [["search", "i-scan", t("Suchen", "Search"), ["card-contract"], ["card-mining"], ["m-scanmode", "m-scan", "m-ping", "m-focus-dn", "m-focus-up", "m-minemode", "nav", "qt"]],
     ["break", "i-laser", t("Brechen", "Break"), ["card-contract", "card-brk"], ["card-mining"], ["m-minemode", "m-laser", "m-mod1", "m-mod2", "m-mod3", "m-scan", "m-scanmode", "shields"]],
@@ -2812,6 +2839,7 @@ function buildJump() {
 // the small word on a jump key: the most important figure of that screen, so one need not open it
 function jumpWord(id) {
   if (id === "med" || id === "medx") return [`${NOTES.med.items.filter((x) => !x.off === (id === "med")).length} Pens`];
+  if (id === "emo") return [String(EMOTES.length)];
   if (id === "search") return [$("#sig-input").value.trim() || t("Radar", "radar")];
   if (id === "break") {
     const v = Date.now() - rockAt < 120000 ? $("#brk").dataset.v : "";
@@ -4372,6 +4400,18 @@ const navMode = (vs) => ({ NAVIGATION: true, SCM: false, STEALTH: false })[enumN
 // the quantum drive has one key for everything; its lamp and word come from the drive's state
 const qtLive = (vs) => ({ OFF: ["off", t("Antrieb aus", "drive off")], IDLE: ["off", t("bereit", "ready")], ALIGNING: ["on move", t("richtet aus", "aligning")],
   TRAVELING: ["on", t("im Sprung", "in jump")], COOLDOWN: ["off move", t("kühlt ab", "cooling down")] })[enumName(vs?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_")] || ["unk", t("unbekannt", "unknown")];
+// Emotes: [game action without emote_, name, icon if it is also a key below the tablet's screen]
+const EMOTES = [
+  ["wave", t("Winken", "Wave"), "i-wave"], ["greet", t("Grüßen", "Greet")], ["salute", t("Salut", "Salute"), "i-salute"], ["agree", t("Ja", "Yes"), "i-yes"],
+  ["disagree", t("Nein", "No"), "i-no"], ["come", t("Komm her", "Come"), "i-come"], ["point", t("Zeigen", "Point"), "i-point"], ["wait", t("Warten", "Wait"), "i-stop"],
+  ["launch", t("Start", "Launch")], ["attention", t("Achtung", "Attention")], ["atease", t("Rührt euch", "At ease")], ["whistle", t("Pfeifen", "Whistle")],
+  ["cheer", t("Jubeln", "Cheer")], ["clap", t("Klatschen", "Clap"), "i-clap"], ["laugh", t("Lachen", "Laugh")], ["bow", t("Verbeugen", "Bow")],
+  ["flex", t("Muskeln", "Flex")], ["gloat", t("Prahlen", "Gloat")], ["gasp", t("Staunen", "Gasp")], ["bored", t("Gelangweilt", "Bored")],
+  ["angry", t("Wütend", "Angry")], ["cry", t("Weinen", "Cry")], ["failure", t("Versagt", "Failure")], ["blah", t("Blabla", "Blah")],
+  ["dance", t("Tanzen", "Dance"), "i-dance"], ["chicken", t("Huhn", "Chicken")], ["flirt", t("Flirten", "Flirt")], ["taunt", t("Verhöhnen", "Taunt")],
+  ["threaten", t("Drohen", "Threaten")], ["rude", t("Frech", "Rude")], ["burp", t("Rülpsen", "Burp")], ["smell", t("Stinkt", "Smell")],
+  ["sit", t("Hinsetzen", "Sit")], ["sleep", t("Schlafen", "Sleep")],
+];
 // A parked ship that is switched off still reports its power plant as on; only the engines tell (seen on a Gladius).
 // So a ship counts as on with both, and switching on names both. Ground vehicles have no engines entry to go by.
 const isShip = (vs) => enumName(vs?.type, "VEHICLE_TYPE_") === "SPACESHIP";
@@ -4443,6 +4483,8 @@ const CONTROLS = [
   { id: "k-close", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-door", label: "Türen", once: "v_close_all_doors", word: "schließen" },
   { id: "k-jettison", box: "#cargo-ctl", msg: "#cargo-msg", icon: "i-jettison", label: "Abwerfen", title: "Flüchtige Fracht abwerfen", once: "v_jettison_volatile_cargo",
     word: "flüchtige Fracht", danger: true, confirm: t("Flüchtige Fracht wirklich abwerfen?", "Really jettison the volatile cargo?") },
+  // on foot (tablet keys; the tile has all of them)
+  ...EMOTES.filter((e) => e[2]).map(([id, label, icon]) => ({ id: `e-${id}`, box: "#stash", msg: "#em-msg", icon, label, title: `Emote: ${label}`, once: `emote_${id}`, word: "Emote", foot: true })),
 ];
 let available = null; // action names the game offers (null = not loaded yet)
 let opMode = null; // operator mode of the seat (FLIGHT, SCANNING, MINING, ...)
@@ -4463,10 +4505,11 @@ for (const c of CONTROLS) {
 let barIds = [];
 function placeControls() {
   barIds = TAB ? viewDef()[5] : [];
-  if (TAB) $(barIds.length ? "#quick" : "#stash").appendChild(pwEls.nv); else $("#rail").insertBefore(pwEls.nv, pwEls.doors.parentElement === $("#rail") ? pwEls.doors : null);
+  const nv = barIds.length && page !== "foot"; // light amplification belongs to the ship
+  if (TAB) $(nv ? "#quick" : "#stash").appendChild(pwEls.nv); else $("#rail").insertBefore(pwEls.nv, pwEls.doors.parentElement === $("#rail") ? pwEls.doors : null);
   for (const c of CONTROLS) if (!c.rail && !barIds.includes(c.id)) $(TAB ? "#stash" : c.box || (c.big ? "#pw-grid" : "#pw-row")).appendChild(pwEls[c.id]);
   for (const id of barIds) { $("#quick").appendChild(pwEls[id]); pwEls[id].hidden = false; }
-  if (barIds.length) $("#quick").appendChild(pwEls.nv); // the rail holds seven
+  if (nv) $("#quick").appendChild(pwEls.nv); // the rail holds seven
 }
 placeControls();
 buildJump(); document.body.dataset.view = view;
@@ -4503,6 +4546,30 @@ async function loadActions() {
     else { available = null; set("pw-note", "Spiel nicht erreichbar"); }
   } catch { available = null; }
 }
+const sendAction = async (action) => (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15000),
+                                                               body: JSON.stringify({ action }) })).json();
+// the emote tile: works on foot only, and only what the game offers
+const emOk = (id) => mode === "foot" && connState === "connected" && (!available || available.has(`emote_${id}`));
+const emEls = EMOTES.map(([id, label]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pw act em"; b.disabled = true; b.title = `Emote: ${label}`;
+  b.innerHTML = `<b>${esc(label)}</b>`;
+  b.addEventListener("click", async () => {
+    if (b.classList.contains("pending")) return;
+    b.classList.remove("done", "err"); b.classList.add("pending");
+    pwMessage(`${label}: sende …`, "", "#em-msg");
+    let r;
+    try { r = await sendAction(`emote_${id}`); } catch { r = { ok: false, message: "Bridge nicht erreichbar" }; }
+    b.classList.remove("pending"); b.classList.add(r.ok ? "done" : "err");
+    pwMessage(`${label}: ${r.message}`, r.ok ? "ok" : "err", "#em-msg");
+    clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("done", "err"), 1500);
+  });
+  $("#em-grid").appendChild(b);
+  return [id, b];
+});
+function renderEmotes() {
+  for (const [id, b] of emEls) { const no = !emOk(id); if (b.disabled !== no) { b.disabled = no; b.classList.toggle("na", no); } }
+}
 async function pressControl(c) {
   const b = pwEls[c.id];
   if (b.classList.contains("pending")) return;
@@ -4516,12 +4583,10 @@ async function pressControl(c) {
   note(c.id, t("sende …", "sending …"), "", 60000);
   pwMessage(`${ctlLabel(c)}: sende …`, "", c.msg);
   const slot = /^m-mod(\d)$/.exec(c.id);
-  const send = async (action) => (await fetch("/action", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(15000),
-                                                          body: JSON.stringify({ action }) })).json();
   const second = action === c.on && !toggle && c.then?.(lastVehicle);
   try {
-    let r = await send(action);
-    if (r.ok && second && (!available || available.has(second))) r = await send(second);
+    let r = await sendAction(action);
+    if (r.ok && second && (!available || available.has(second))) r = await sendAction(second);
     pwMessage(`${ctlLabel(c)}: ${r.message}`, r.ok ? "ok" : "err", c.msg);
     if (r.ok && slot) brkFired(slot[1] - 1); // the calculator counts a module only when the game took the key
     if (!r.ok) { b.classList.remove("pending"); note(c.id, t("ging nicht", "failed"), "err", 2500); }
@@ -4560,6 +4625,7 @@ function ctlIcon(b, id) {
 // What a switch shows: [classes, word]. Only what the game reports counts as on or off (classes: see .pw in the CSS).
 function ctlState(c, vs) {
   const has = (a) => !!a && (!available || available.has(a));
+  if (c.foot) return mode !== "foot" ? ["na", t("nur zu Fuß", "on foot")] : has(c.once) ? ["act", c.word] : ["na", "n. v."];
   if (!vs) {
     if (c.rail && seatOnly && has(c.once || c.tog)) return c.once ? ["act", c.word || t("auslösen", "trigger")] : ["unk", t("umschalten", "toggle")];
     return ["na", seatOnly ? "n. v." : mode === "vehicle" ? "keine Daten" : "kein Schiff"];
@@ -4608,10 +4674,12 @@ function renderPower(vs) {
     if (bEl._src !== name) { bEl._src = name; bEl.textContent = name; }
   }
   $("#rail").classList.toggle("idle", !vs);
+  renderEmotes();
   renderMods();
 }
 // no frames any more: what the keys said last may be wrong by now, so they say so
 function ctlLost() {
+  renderEmotes();
   for (const c of CONTROLS) {
     const b = pwEls[c.id];
     if (b.hidden || b.classList.contains("na")) continue;

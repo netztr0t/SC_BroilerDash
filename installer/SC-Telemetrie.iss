@@ -1,7 +1,7 @@
 ; Inno Setup script for the SC Telemetrie dashboard. Built by build.ps1.
 #define AppName "SC Telemetrie"
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.3.0"
 #endif
 
 [Setup]

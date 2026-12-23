@@ -839,7 +839,14 @@ class MiningGear:
 MINING_GEAR = MiningGear()
 
 
-# Actions the dashboard may trigger. Everything else (self destruct, eject, emotes ...) is refused,
+# Emotes of the player on foot, as the game lists them (category player_emotes, Alpha 5.0).
+EMOTES = {f"emote_{n}" for n in (
+    "agree angry atease attention blah bored bow burp cheer chicken clap come cry dance disagree "
+    "failure flex flirt gasp gloat greet laugh launch point rude salute sit sleep smell taunt "
+    "threaten wait wave whistle "
+).split()}
+
+# Actions the dashboard may trigger. Everything else (self destruct, eject ...) is refused,
 # so a page in the browser can never fire more than these buttons.
 ALLOWED_ACTIONS = {
     "v_power_set_on", "v_power_set_off", "v_power_toggle",
@@ -871,7 +878,7 @@ ALLOWED_ACTIONS = {
     "v_target_hail",
     # cargo
     "v_atc_loading_area_request", "v_toggle_docking_request",
-}
+} | EMOTES
 ACTION_STATUS = {
     "TRIGGER_GAME_ACTION_STATUS_OK": "ausgeführt",
     "TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION": "Aktion unbekannt",
@@ -985,6 +992,8 @@ class ActionClient:
             return {"ok": False, "status": code.name, "message": hint}
         status = api_pb2.TriggerGameActionStatus.Name(resp.status)
         text = ACTION_STATUS.get(status, status)
+        if name in EMOTES and status == "TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE":
+            text = "gerade nicht möglich – Spielfenster aktiv und zu Fuß unterwegs?"
         if resp.message and status != "TRIGGER_GAME_ACTION_STATUS_OK":
             text += f" ({resp.message})"
         return {"ok": status == "TRIGGER_GAME_ACTION_STATUS_OK", "status": status.replace("TRIGGER_GAME_ACTION_STATUS_", ""),

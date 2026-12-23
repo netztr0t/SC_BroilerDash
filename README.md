@@ -57,6 +57,7 @@ Dashboard zur Laufzeit aus dem Star Citizen Wiki und von starcitizen.tools; sie 
 | **Abbau** | Mining-Schalter (die Modul-Tasten zeigen die Module, die im Bruch-Rechner je Schiff eingestellt sind), Signatur-Rechner, automatisches Lesen von RS-Zahl und Scan-Ergebnis (Masse, Widerstand, Instabilität), Bruch-Rechner: reicht dein Laser für diesen Stein? |
 | **Rohstoffe** | welche Erze es am aktuellen Ort gibt, mit Häufigkeit und Signatur |
 | **Ausrüstung** | was du trägst, aus der `Game.log`: Waffen (Holster, Hand, Rücken) mit Magazin, Werkzeug und Gadgets, Granaten, MedPens, Ersatzmagazine, Rüstung – mit Namen und (außer bei der Rüstung) Bildern aus dem Wiki |
+| **Emotes** | nur zu Fuß: alle 34 Emotes des Spiels als Knöpfe, von Winken und Salut bis Tanzen |
 | **Raffinerie** | deine Raffinerieaufträge: was wo abgegeben ist, Countdown bis fertig, Fertigmeldung des Spiels hakt ab |
 | **Notizbuch** | Nachschlagen beim Spielen; bisher Kategorie *Med*: alle Medpens mit Bild, wann man sie nimmt und was sie bewirken |
 | **Standort** (Kopfzeile, rechts) | Ort mit Pfad, Waffenstillstand, Bewegung, Umgebung (Außentemperatur, Strahlung, Atemluft, Schwerkraft, Druck; Warnungen färben den Wert), Jurisdiktion mit Abzeichen, aUEC, CrimeStat |
@@ -392,7 +393,8 @@ und die Maus im Spiel; die Schalter funktionieren vom Tablet aus genauso.
   passenden selbst. Tippst du einen an, bleibt er stehen, bis du wieder *Auto* drückst. Blinkt eine andere Taste gelb,
   würde *Auto* gerade dorthin wechseln. *Aufgabe* wechselt zwischen Zu Fuß, Kampf, Abbau, Bergung und Fracht; dort liegen
   auch *Bildschirm anpassen* und *Ansicht & App* (*Automatisch*, *Desktop* oder *Tablet* je Gerät).
-- **Tasten unten:** die Schalter zum Bildschirm. **Tasten rechts:** die Schiffsfunktionen, immer gleich.
+- **Tasten unten:** die Schalter zum Bildschirm. Zu Fuß sind es neun Emotes (Winken, Salut, Ja, Nein …); alle 34 zeigt der
+  Bildschirm *Emotes*. **Tasten rechts:** die Schiffsfunktionen, immer gleich.
 - **Quantum-Sprung:** *Auto* zeigt währenddessen den Bildschirm *Quantum* und danach wieder den passenden.
   Auch ein festgehaltener *Flug* macht so lange Platz.
 - Langes Tippen auf eine Taste oder einen Wert erklärt, was er bedeutet.

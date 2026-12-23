@@ -1,6 +1,6 @@
 # Builds SC-Telemetrie.exe (PyInstaller) and the Setup.exe (Inno Setup).
 #   powershell -ExecutionPolicy Bypass -File build.ps1 [-Version 1.0.1]
-param([string]$Version = "1.2.0")
+param([string]$Version = "1.3.0")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
