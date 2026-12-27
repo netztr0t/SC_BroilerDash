@@ -458,7 +458,24 @@ document.documentElement.classList.toggle("tab", TAB);
   .sig-names b { color: var(--ink); }
   .sig-names small { display: block; color: var(--ink-2); font-size: 11px; margin-top: 2px; }
   .sig-away { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+  html.tab .sig-note.pick { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
   .sig-note { color: var(--ink-2); font-size: 11.5px; line-height: 1.45; }
+  /* what to look for besides the contract: one key per tier, the single ores in a dialog */
+  .ore-pick { display: flex; gap: 6px; margin: 0 0 8px; }
+  .ore-pick button, .ore-dlg .o-t, .ore-dlg .o-i { font: inherit; color: var(--ink); background: #1c212a; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+  .ore-pick button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; font-size: 16px; font-weight: 700; }
+  .ore-pick .o-more { flex: 2.4 1 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  :is(.ore-pick, .ore-dlg) button.on { border-color: var(--good); background: rgba(61, 220, 151, .2); }
+  :is(.ore-pick, .ore-dlg) button.part { border-color: var(--good); border-style: dashed; }
+  .tab-dlg.ore-dlg { max-width: none; width: min(1080px, 94vw); padding: 12px 18px; }
+  .o-row { display: grid; grid-template-columns: 128px 1fr; gap: 6px; margin-bottom: 8px; }
+  .o-t { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 6px; }
+  .o-t b { font-size: 22px; }
+  .o-t small { font-size: 11px; color: var(--ink-2); }
+  .o-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 6px; }
+  .o-i { min-height: 48px; padding: 3px 6px; font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .o-i small { display: block; font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .o-i small em { font-style: normal; color: var(--good); }
   /* dragging tiles by their title bar */
   .drag-handle { cursor: grab; touch-action: none; user-select: none; }
   body.is-dragging, body.is-dragging .drag-handle { cursor: grabbing; }
@@ -1019,7 +1036,7 @@ document.documentElement.classList.toggle("tab", TAB);
 
   /* fingers: every target at least 48 x 48 */
   html.lite :is(.pg-tabs button, .pg-auto, .pg-edit, .pg-chip, .layout-reset, .c-nav button, .c-list button, .ore-job-t, .more,
-    .ref-x, .ref-form button, .rig-foot button, .lo-foot button, .sig-in button, #pass-form button, #msl button, button.unit, .dev-btn) { min-height: 48px; min-width: 48px; }
+    .ref-x, .ref-form button, .rig-foot button, .lo-foot button, .sig-in button, .ore-pick button, #pass-form button, #msl button, button.unit, .dev-btn) { min-height: 48px; min-width: 48px; }
   html.lite :is(.sig-in input, .brk-in input, .ref-form input, .brk-rig select, .lo-row select, #pass-input) { min-height: 48px; font-size: 16px; }
   html.lite :is(.mod-set, .ref-add, .lo, .desc-fold, .pb) > summary { min-height: 48px; display: flex; align-items: center; gap: 8px; }
   html.lite .pb > summary { justify-content: space-between; margin: 0; }
@@ -1320,6 +1337,8 @@ document.documentElement.classList.toggle("tab", TAB);
   /* mining, phase 1: search. The number from the radar and what it can be */
   html.tab body:not([data-view="break"]) #mine-side, html.tab body[data-view="break"] #card-mining .sig,
   html.tab body:not([data-view="hold"]) #hold, html.tab body[data-view="hold"] #card-mining .sig > :not(#hold):not(.screen-wait) { display: none; }
+  html.tab #ore-pick button { min-width: calc(48px / var(--z)); min-height: calc(48px / var(--z)); }
+  html.tab .ore-pick .o-more { flex: 0 0 auto; padding: 0 7px; }
   html.tab .sig-in input { font-size: 26px; font-weight: 600; height: 50px; }
   html.tab .sig-in input::placeholder { font-size: 13px; font-weight: 400; }
   html.tab .sig-out { font-size: 15px; }
@@ -1883,7 +1902,7 @@ document.documentElement.classList.toggle("tab", TAB);
           <label class="section-k" for="sig-input">Signatur-Rechner</label>
           <label class="sig-auto" title="Liest beim Scannen die RS-Zahl und das Scan-Ergebnis (Masse, Widerstand, Instabilität) vom Bildschirm (Windows-Texterkennung). Nur wenn Star Citizen im Vordergrund ist und du in einem Fahrzeug sitzt; das Bild wird nicht gespeichert oder verschickt.">
             <input type="checkbox" id="sig-auto"> <span>Auto-Lesen</span></label>
-          <label class="sig-auto" title="Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt"><input type="checkbox" id="job-sound"> <span>Ton</span></label>
+          <label class="sig-auto" title="Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag oder zu deiner Auswahl passt"><input type="checkbox" id="job-sound"> <span>Ton</span></label>
         </div>
         <p class="sig-ocr" id="sig-ocr" data-k="sig-ocr" hidden></p>
         <div class="rock" id="rock" hidden></div>
@@ -1901,6 +1920,7 @@ document.documentElement.classList.toggle("tab", TAB);
           </details>
         </div>
         <div class="hold" id="hold" hidden></div>
+        <div class="ore-pick" id="ore-pick"></div>
         <div class="sig-in">
           <input id="sig-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Signatur vom Radar, z. B. 7770">
           <button type="button" id="sig-clear" title="Leeren">✕</button>
@@ -1972,6 +1992,12 @@ document.documentElement.classList.toggle("tab", TAB);
     <button type="button" class="dev-btn" id="task-edit" data-en="Customise screen">Bildschirm anpassen</button>
     <button type="button" class="dev-btn" id="task-view" data-en="View and app">Ansicht &amp; App</button>
     <button type="button" class="dev-btn" id="task-close" style="margin-left:auto" data-en="Close">Schließen</button></div>
+</dialog>
+<dialog id="ore-dlg" class="tab-dlg ore-dlg">
+  <h3 data-en="What are you looking for?">Wonach suchst du?</h3>
+  <div id="ore-list"></div>
+  <div class="dev-row"><button type="button" class="dev-btn" id="ore-none" data-en="Clear selection">Auswahl leeren</button>
+    <button type="button" class="dev-btn" id="ore-close" style="margin-left:auto" data-en="Close">Schließen</button></div>
 </dialog>
 <dialog id="tab-dlg" class="tab-dlg">
   <h3><svg class="ico"><use href="#i-tablet"/></svg>Tablet-Zugang</h3>
@@ -2058,7 +2084,7 @@ const EXACT = {
   "Bruch-Rechner": "Breakability", "Masse": "Mass", "Widerstand": "Resistance", "Laser & Module": "Lasers & modules",
   "Das Spiel meldet nicht, was verbaut ist. Vorbelegt mit der Werksausstattung; stell ein, was wirklich steckt – gilt für dieses Schiff. Die Modulnamen erscheinen auch auf den Modul-Tasten.":
   "The game does not report what is fitted. Preset with the stock loadout; set what is really fitted – applies to this ship. The module names also show on the module buttons.",
-  "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag passt": "Short ping on every new scan value, loud sound when it fits the contract",
+  "Beschreibung": "Description", "Andere angenommene Aufträge": "Other accepted contracts", "Diesen Auftrag anzeigen": "Show this contract", "Kurzer Ping bei jedem neuen Scanwert, kräftiger Ton, wenn er zum Auftrag oder zu deiner Auswahl passt": "Short ping on every new scan value, loud sound when it fits the contract or your selection",
   "Die Telemetrie meldet keine Ladung. Hier liegen die Aktionen fürs Be- und Entladen.":
   "The telemetry does not report the cargo. Here are the actions for loading and unloading.",
   // header, footer, connection
@@ -2884,6 +2910,15 @@ $("#task-auto").addEventListener("click", () => { viewPin = null; pickTask(pageS
 $("#task-edit").addEventListener("click", () => { $("#task-dlg").close(); $("#pg-edit").click(); });
 $("#task-view").addEventListener("click", () => { $("#task-dlg").close(); $("#dev-open").click(); });
 $("#task-close").addEventListener("click", () => $("#task-dlg").close());
+// a tap beside the choices closes the dialog. It must also start there: not the tap that opened it, no slipped press on a
+// key, and the narrow gaps between the choices do nothing
+function closeBeside(dlg, choices) {
+  const beside = (e) => !e.target.closest(`button, ${choices}`);
+  let from = false;
+  dlg.addEventListener("pointerdown", (e) => { from = beside(e); });
+  dlg.addEventListener("click", (e) => { if (from && beside(e)) dlg.close(); from = false; });
+}
+closeBeside($("#task-dlg"), "#task-grid");
 // which page fits now: on foot the foot page; in a ship the situation (mining, salvage, combat seat),
 // else the last one of this ship, else what the ship is made for
 let pageVehicle = null, flightAuto = null;
@@ -3577,6 +3612,54 @@ const isJobOre = (name) => jobOres.some((o) => o.label === name);
 // does this scan value fit an ore of the contract: n rocks x its signature
 const jobFit = (v) => { for (const o of jobOres) { const k = Math.round(v / o.sig);
   if (k >= 1 && k <= 60 && Math.abs(v - k * o.sig) <= v * 0.002) return { ore: o, k }; } return null; };
+// ---- what the player looks for besides the contracts: whole tiers or single ores, remembered by this browser
+const ORE_TIERS = [["S", "legendary"], ["A", "epic"], ["B", "rare"], ["C", "uncommon"], ["D", "common"], ["", null]]; // null: gems (by hand, ROC)
+const PICK_KMAX = 15; // more rocks than this in one ping: chance hits, not a cluster
+const orePick = new Set((() => { try { const a = JSON.parse(localStorage.getItem("sc-ore-pick")); return Array.isArray(a) ? a : []; } catch { return []; } })());
+const tierOres = (tier) => [...oreBook().values()].filter((o) => (o.tier || null) === tier).sort((a, b) => a.sig - b.sig || a.label.localeCompare(b.label));
+const pickedOres = () => ORE_TIERS.flatMap(([, tier]) => tierOres(tier)).filter((o) => orePick.has(o.label) && !(sigPlace === "space" && SURFACE_ONLY.has(o.type)));
+// a value counts only when it is exactly n x the signature (ores of one tier are only 15 apart); gems share one signature
+function pickFit(v) {
+  if (!v || !orePick.size) return null;
+  const here = oresHere(), hits = pickedOres().map((ore) => ({ ore, k: Math.round(v / ore.sig) }))
+    .filter(({ ore, k }) => k >= 1 && k <= PICK_KMAX && Math.abs(v - k * ore.sig) <= k)
+    .sort((a, b) => here.has(b.ore.label) - here.has(a.ore.label) || a.k - b.k);
+  if (!hits.length) return null;
+  const { ore, k } = hits[0];
+  return { ore: { ...ore, label: hits.filter((h) => h.ore.sig === ore.sig).map((h) => h.ore.label).join(" / ") }, k, pick: true };
+}
+const pickClass = (list) => { const n = list.filter((o) => orePick.has(o.label)).length; return !n ? "" : n === list.length ? "on" : "part"; };
+function renderPick() {
+  const n = orePick.size, tiers = ORE_TIERS.map(([k, tier]) => [k, tier, tierOres(tier)]).filter((x) => x[2].length);
+  const press = (c) => (c === "on" ? "true" : c ? "mixed" : "false");
+  writeHTML($("#ore-pick"), tiers.filter(([k]) => k).map(([k, tier, list]) => { const c = pickClass(list);
+    return `<button type="button" data-tier="${tier}" class="${c}" aria-pressed="${press(c)}" title="${t(`${k}-Tier suchen`, `Look for ${k} tier`)}: ${esc(list.map((o) => o.label).join(", "))}">${k}</button>`; }).join("") +
+    `<button type="button" class="o-more${n ? " part" : ""}">${t("Auswahl", "Select")}${n ? ` (${n})` : " …"}</button>`);
+  if (!$("#ore-dlg").open) return;
+  const here = oresHere();
+  writeHTML($("#ore-list"), tiers.map(([k, tier, list]) => { const c = pickClass(list);
+    return `<div class="o-row"><button type="button" class="o-t ${c}" data-tier="${tier || ""}" aria-pressed="${press(c)}">${k ? `<b>${k}</b><small>${esc(TIER[tier])}</small>` : `<span>${t("Edelsteine", "Gems")}</span>`}</button><div class="o-g">` +
+      list.map((o) => `<button type="button" class="o-i ${orePick.has(o.label) ? "on" : ""}" data-ore="${esc(o.label)}" aria-pressed="${orePick.has(o.label)}">${esc(o.label)}<small>${de(o.sig, 0)}${here.has(o.label) ? ` <em>● ${t("hier", "here")}${here.get(o.label) ? ` ${de(here.get(o.label), 0)} %` : ""}</em>` : ""}</small></button>`).join("") + "</div></div>"; }).join(""));
+}
+function pickToggle(b) {
+  const list = b.dataset.ore ? [b.dataset.ore] : tierOres(b.dataset.tier || null).map((o) => o.label);
+  const all = list.every((l) => orePick.has(l));
+  for (const l of list) if (all) orePick.delete(l); else orePick.add(l);
+  pickSave();
+}
+function pickSave() {
+  localStorage.setItem("sc-ore-pick", JSON.stringify([...orePick]));
+  jobFlashed = sigNow(); // the number is an old one: mark it, but no fanfare
+  renderSig();
+}
+$("#ore-pick").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b?.matches(".o-more")) { $("#ore-dlg").showModal(); renderPick(); } else if (b) pickToggle(b);
+});
+$("#ore-list").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) pickToggle(b); });
+$("#ore-none").addEventListener("click", () => { orePick.clear(); pickSave(); });
+$("#ore-close").addEventListener("click", () => $("#ore-dlg").close());
+closeBeside($("#ore-dlg"), ".o-g");
 let jobFlashed = 0;
 // a short rising two-tone chime (Web Audio, no sound file); browsers allow it after the first click on the page
 let audioCtx = null;
@@ -3622,7 +3705,7 @@ function sigMatches(v) {
   }
   // exact hits first, among them ores of this place, then fewer rocks
   const exact = (m) => (m.dev <= 0.002 ? 0 : 1);
-  const job = (m) => (m.items.some((i) => isJobOre(i.name)) ? 0 : 1);
+  const job = (m) => (m.items.some((i) => isJobOre(i.name)) ? 0 : m.k <= PICK_KMAX && m.items.some((i) => orePick.has(i.name)) ? 1 : 2);
   return out.sort((a, b) => exact(a) - exact(b) || job(a) - job(b) || (resData ? b.local - a.local : 0) || a.dev - b.dev || a.k - b.k);
 }
 // ---- ores a mining contract asks for, and the radar numbers they show (base signature × rocks)
@@ -3743,34 +3826,46 @@ function renderJobOres() {
     `<div class="ore-note">${t("Die Zahl beim Radar-Ping ist die Signatur des Erzes mal der Anzahl der Steine. Steht dort einer dieser Werte, kann es das gesuchte Erz sein – sicher ist es erst nach dem Scan (Zusammensetzung).",
       "The number at a radar ping is the ore's signature times the number of rocks. If it shows one of these values it can be the ore you need – you only know for sure after the scan (composition).")}</div>`);
 }
+const jobLines = () => jobOres.map((o) => `<div class="sig-note"><b>${t("Auftrag", "Contract")}: ${esc(o.label)}</b> – ${Array.from({ length: JOB_KMAX[o.type] || 6 }, (_, i) => de((i + 1) * o.sig, 0)).join(" · ")}</div>`).join("");
+// the numbers to look out for, while none is entered: ores with the same signature in one line
+function pickLines() {
+  const bySig = new Map();
+  for (const o of pickedOres()) if (!isJobOre(o.label)) bySig.set(o.sig, [...(bySig.get(o.sig) || []), o.label]);
+  const rows = [...bySig], max = 6;
+  return rows.slice(0, max).map(([sig, names]) => `<div class="sig-note pick"><b>${esc(names.join(" / "))}</b> – ${[1, 2, 3, 4].map((k) => de(k * sig, 0)).join(" · ")} …</div>`).join("") +
+    (rows.length > max ? `<div class="sig-note">${t(`+${rows.length - max} weitere Werte`, `+${rows.length - max} more values`)}</div>` : "");
+}
 function renderSig() {
   const out = $("#sig-out");
   const raw = $("#sig-input").value;
   const v = Number(raw.replace(/[^0-9]/g, ""));
   const known = !!(sigTable || resData);
   renderJobOres();
+  renderPick();
   const place = sigPlace === "space" ? t("Im All: Hand- und ROC-Vorkommen sind ausgeblendet.", "In space: hand and ROC deposits are left out.")
     : sigPlace === "surface" ? t("Auf Planet/Mond: alle Vorkommen.", "On a planet/moon: all deposits.") : "";
   const where = resData ? t(`Erze an diesem Ort (${resData.location}) stehen oben.`, `Ores found here (${resData.location}) are listed first.`)
                         : t("Für diesen Ort kennt das Wiki keine Vorkommen – es werden alle Erze verglichen.", "The wiki lists no deposits for this place – all ores are compared.");
   if (!raw.trim()) {
-    writeHTML(out, `<div class="sig-note">${known ? t("Zahl eingeben, die beim Radar-Ping an einem Vorkommen steht – das Dashboard sagt, welches Erz und wie viele Steine es sein können. Die Signatur eines Erzes ist überall gleich; der Ort entscheidet nur, welche Erze vorkommen.",
+    // on the tablet the numbers to look out for matter more than the explanation
+    writeHTML(out, TAB && known && (jobOres.length || orePick.size) ? jobLines() + pickLines() : `<div class="sig-note">${known ? t("Zahl eingeben, die beim Radar-Ping an einem Vorkommen steht – das Dashboard sagt, welches Erz und wie viele Steine es sein können. Die Signatur eines Erzes ist überall gleich; der Ort entscheidet nur, welche Erze vorkommen.",
       "Enter the number the radar ping shows at a deposit – the dashboard tells you which ore and how many rocks it can be. An ore's signature is the same everywhere; the place only decides which ores occur.") + " " + where + (place ? " " + place : "")
       : t("Signaturtabelle wird geladen …", "Loading signature table …")}</div>` +
-      jobOres.map((o) => `<div class="sig-note"><b>${t("Auftrag", "Contract")}: ${esc(o.label)}</b> – ${Array.from({ length: JOB_KMAX[o.type] || 6 }, (_, i) => de((i + 1) * o.sig, 0)).join(" · ")}</div>`).join(""));
+      jobLines() + pickLines());
     return;
   }
   if (!known) { writeHTML(out, `<div class="sig-note">${t("Signaturtabelle nicht verfügbar.", "Signature table not available.")}</div>`); return; }
   if (!v) { writeHTML(out, `<div class="sig-note">Bitte eine Zahl eingeben.</div>`); return; }
   const all = sigMatches(v);
   const exact = all.filter((m) => m.dev <= 0.002);
-  const fit = jobFit(v);
+  const fit = jobFit(v) || pickFit(v);
   const show = exact.length ? exact.slice(0, 6) : all.slice(0, 3);
   const row = (m, i) => {
     const items = m.items.sort((a, b) => b.local - a.local || (b.chance || 0) - (a.chance || 0));
     const names = items.map((it) => resData && !it.local
         ? `<span class="sig-away" title="${t("kommt an diesem Ort nicht vor", "does not occur here")}">${esc(it.name)}</span>`
-        : `<b>${esc(it.name)}</b>${it.chance ? ` ${de(it.chance, it.chance < 10 ? 1 : 0)} %` : ""}${isJobOre(it.name) ? `<span class="sig-job" title="${t("Erz aus deinem Auftrag", "ore from your contract")}">${t("Auftrag", "contract")}</span>` : ""}`).join(", ");
+        : `<b>${esc(it.name)}</b>${it.chance ? ` ${de(it.chance, it.chance < 10 ? 1 : 0)} %` : ""}${isJobOre(it.name) ? `<span class="sig-job" title="${t("Erz aus deinem Auftrag", "ore from your contract")}">${t("Auftrag", "contract")}</span>`
+          : orePick.has(it.name) ? `<span class="sig-job" title="${t("aus deiner Auswahl", "from your selection")}">${t("gesucht", "wanted")}</span>` : ""}`).join(", ");
     const type = MINING[items[0].type] || items[0].type;
     const dev = exact.length ? "" : ` · ${t("Abweichung", "deviation")} ${de(m.dev * 100, 1)} %`;
     const away = resData && !m.local ? ` · ${t("nicht an diesem Ort", "not at this place")}` : "";
@@ -3784,8 +3879,9 @@ function renderSig() {
                        : t(`Daten: ${esc(resData.location)} (Star Citizen Wiki)`, `Data: ${esc(resData.location)} (Star Citizen Wiki)`);
   // an ore of the contract that is not in the signature table (only named in the contract): own row
   const extra = fit && !show.some((m) => m.sig === fit.ore.sig)
-    ? `<div class="sig-hit job"><span class="sig-k">${fit.k}×</span><span class="sig-names"><b>${esc(fit.ore.label)}</b><span class="sig-job">${t("Auftrag", "contract")}</span><small>${de(fit.ore.sig, 0)} ${t("je Vorkommen", "per deposit")}</small></span></div>` : "";
-  const banner = fit ? `<div class="job-banner">✓ ${t(`Passt zum Auftrag: ${fit.k}× ${esc(fit.ore.label)}`, `Fits the contract: ${fit.k}× ${esc(fit.ore.label)}`)}${
+    ? `<div class="sig-hit job"><span class="sig-k">${fit.k}×</span><span class="sig-names"><b>${esc(fit.ore.label)}</b><span class="sig-job">${fit.pick ? t("gesucht", "wanted") : t("Auftrag", "contract")}</span><small>${de(fit.ore.sig, 0)} ${t("je Vorkommen", "per deposit")}</small></span></div>` : "";
+  const banner = fit ? `<div class="job-banner">✓ ${fit.pick ? t(`Gesucht: ${fit.k}× ${esc(fit.ore.label)}`, `Wanted: ${fit.k}× ${esc(fit.ore.label)}`)
+      : t(`Passt zum Auftrag: ${fit.k}× ${esc(fit.ore.label)}`, `Fits the contract: ${fit.k}× ${esc(fit.ore.label)}`)}${
     fit.ore.job ? `<small>${esc(fit.ore.job)}</small>` : ""}</div>` : "";
   if (fit && v !== jobFlashed) {
     jobFlashed = v;
@@ -3806,7 +3902,7 @@ const OCR_WHY = { "liest": ["sucht die Scan-Zahl …", "looking for the scan num
   "Spielfenster minimiert": ["wartet – Spielfenster minimiert", "waiting – game window minimised"] };
 function ocrPost(on) {
   ocrBeat = Date.now();
-  return fetch("/scan-ocr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, seat: seatNow, job: jobOres.map((o) => o.sig) }) })
+  return fetch("/scan-ocr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on, seat: seatNow, job: [...new Set([...jobOres, ...pickedOres()].map((o) => o.sig))] }) })
     .then((r) => r.json()).catch(() => null);
 }
 function ocrShow(st) {
@@ -3827,16 +3923,16 @@ function ocrShow(st) {
   holdShow(st.hold);
   if (st.last && st.last.at > ocrSeen) {
     const fresh = ocrSeen !== 0 || Date.now() / 1000 - st.last.at < 5;
-    // all reads since the last look; one that fits the contract wins over a newer one that does not
+    // all reads since the last look; one that fits the contract (or else the selection) wins over a newer one that does not
     const reads = (st.recent || [st.last]).filter((r) => r.at > ocrSeen);
-    const pick = reads.find((r) => jobFit(r.value)) || st.last;
+    const pick = reads.find((r) => jobFit(r.value)) || reads.find((r) => pickFit(r.value)) || st.last;
     ocrSeen = st.last.at;
     if (fresh) {
       radarAt = Date.now();
       const inp = $("#sig-input");
       inp.value = de(pick.value, 0);
       inp.classList.remove("flash"); void inp.offsetWidth; inp.classList.add("flash");
-      if (!jobFit(pick.value)) scanPing(); // a fitting value gets the big sound from renderSig
+      if (!jobFit(pick.value) && !pickFit(pick.value)) scanPing(); // a fitting value gets the big sound from renderSig
       renderSig();
     }
   }
@@ -3857,7 +3953,7 @@ function rockShow(k) {
   const side = k.side > 0 ? "up" : k.side < 0 ? "down" : "";
   const sideTxt = k.side > 0 ? t("Laser erhöht ihn", "laser raises it") : k.side < 0 ? t("Laser senkt ihn", "laser lowers it") : "";
   // with quality when the HUD shows it (read from the rows under the panel)
-  const comp = (k.comp_q?.length ? k.comp_q : k.comp || []).map((c) => `<li class="${jobOres.some((o) => sameOre(o.label, c.name)) ? "job" : ""}"><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %${c.q != null ? `<b class="rock-q${c.q >= 700 ? " hi" : ""}" title="${t("Qualität", "Quality")}">Q ${c.q}</b>` : ""}</span>` +
+  const comp = (k.comp_q?.length ? k.comp_q : k.comp || []).map((c) => `<li class="${jobOres.some((o) => sameOre(o.label, c.name)) || [...orePick].some((l) => sameOre(l, c.name)) ? "job" : ""}"><span>${esc(c.name)}</span><span>${de(c.pct, 2)} %${c.q != null ? `<b class="rock-q${c.q >= 700 ? " hi" : ""}" title="${t("Qualität", "Quality")}">Q ${c.q}</b>` : ""}</span>` +
     `<div class="rock-bar"><i style="width:${Math.min(100, c.pct)}%"></i></div></li>`).join("");
   const modTxt = (v) => (v == null ? "" : `<span class="rock-mod" title="${t("Modifikator deines Lasers", "your laser's modifier")}">${v > 0 ? "+" : "−"}${de(Math.abs(v), 0)} %</span>`);
   const DIFF = [t("leicht", "easy"), t("mittel", "medium"), t("schwer", "hard"), t("extrem", "extreme"), t("unmöglich", "impossible")];

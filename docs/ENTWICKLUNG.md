@@ -113,6 +113,9 @@ Standort mit Umgebung, Jurisdiktion, aUEC und CrimeStat (`#hdr-loc`); eine Stand
   und Brechen (`operator_mode`, `rockAt`, `radarAt`). Schalter, die der Bildschirm nicht braucht, liegen in `#stash`;
   jeder Schalter muss in mindestens einem Bildschirm vorkommen.
 - Alle Hardkeys sind Quadrate der Seite `--key` (höchstens sieben je Spalte, *Restlicht* liegt deshalb unten; *Flug* und *Quantum* teilen sich links einen Platz); kurze Namen dafür stehen in `SHORT`.
+- Gezielte Erzsuche: `orePick` (Namen, `localStorage["sc-ore-pick"]`, je Gerät), Stufen in `ORE_TIERS` (aus `tier` der
+  Signaturtabelle). `pickFit()` verlangt genau n × Signatur (n ≤ `PICK_KMAX`), `jobFit()` des Auftrags hat Vorrang. Die
+  Bridge bekommt die Signaturen in `job` mit und liest die ersten acht bevorzugt.
 - Notizbuch: Inhalte stehen in `NOTES` (Kategorie → Einträge mit Bild, wann, Wirkung). Eine neue Kategorie ist ein Eintrag dort
   und fürs Tablet ein Bildschirm in `VIEWS.notes`. Bilder lädt der Browser aus dem Wiki; offline bleibt ein gezeichnetes Symbol.
 - Die Metallmaserung der Tasten (`--brush`) ist eine kleine Kachel aus `tools/make_metal.py`; Reflexe, Nieten und Kanten sind CSS-Verläufe.

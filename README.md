@@ -291,6 +291,16 @@ Quantanium 3.170 · 6.340 · 9.510 … Dazu steht, ob das Erz am aktuellen Ort v
   anderen Auftrag, blinkt und klingt es genauso, und der Hinweis nennt den Auftrag.
 - Ein passender Wert heißt nur „kann es sein“: Mehrere Erze haben ähnliche Signaturen. Sicher ist es erst nach dem Scan.
 
+**Gezielt suchen, auch ohne Auftrag.** Über dem Eingabefeld stehen die Tasten **S A B C D**. Jede wählt alle Erze einer
+Stufe aus, ein zweiter Druck nimmt sie wieder heraus. **Auswahl** öffnet die Liste aller Erze und Edelsteine; dort
+lassen sich auch einzelne an- und abwählen, und Erze des aktuellen Orts sind mit „● hier“ markiert.
+- Die Stufen sind die Seltenheit im Spiel laut Star Citizen Wiki: S = legendär, A = episch, B = selten,
+  C = ungewöhnlich, D = gewöhnlich.
+- Passt ein Scanwert zur Auswahl, blinkt und klingt es wie beim Auftrag, mit „✓ Gesucht: 2× Stileron“. Passt er auch
+  zum Auftrag, zählt der Auftrag. Im Scan-Ergebnis sind die gesuchten Erze hervorgehoben.
+- Ohne Eingabe stehen die Werte der ersten sechs gesuchten Signaturen da.
+- Die Auswahl bleibt gespeichert, für jedes Gerät getrennt.
+
 **Auto-Lesen** (Häkchen am Signatur-Rechner, anfangs an; abschalten mit dem Häkchen). Das Dashboard liest beim Scannen mit der Texterkennung von
 Windows vom Bildschirm:
 
